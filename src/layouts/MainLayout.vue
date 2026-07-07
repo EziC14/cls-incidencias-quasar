@@ -123,6 +123,7 @@ const navItems = computed(() => {
       children: [
         { icon: 'mdi-account-switch', label: 'Asignaciones', to: '/config/asignaciones' },
         { icon: 'mdi-shield-account', label: 'Permisos', to: '/config/permisos' },
+        { icon: 'mdi-shape', label: 'Tipos', to: '/config/tipos' },
       ]
     })
   }

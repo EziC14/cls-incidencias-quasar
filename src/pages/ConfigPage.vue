@@ -166,6 +166,110 @@
       </q-dialog>
     </template>
 
+    <template v-else-if="section === 'tipos'">
+      <div class="sticky-header">
+        <div class="q-pa-lg" style="max-width: 1000px; margin: 0 auto">
+          <div class="q-mb-sm">
+            <div class="text-h5 text-weight-bold">Tipos de Incidencia</div>
+            <div class="text-grey-7 q-mt-xs" style="font-size: 14px">Administrar tipos de incidencia y cierre</div>
+          </div>
+          <div class="row items-center q-gutter-sm">
+            <q-input v-model="tipoFilter" outlined dense debounce="300" placeholder="Buscar tipo..." style="min-width: 240px">
+              <template v-slot:prepend><q-icon name="mdi-magnify" color="grey-4" /></template>
+            </q-input>
+            <q-space />
+            <q-btn label="Agregar tipo" color="accent" unelevated icon="mdi-plus" @click="mostrarAddTipo('A')" no-caps />
+          </div>
+        </div>
+      </div>
+
+      <div class="q-pa-lg" style="max-width: 1000px; margin: 0 auto">
+        <div v-if="tipoLoading" class="flex flex-center q-py-xl">
+          <q-spinner color="primary" size="40px" />
+        </div>
+
+        <template v-else>
+          <div v-if="tiposFiltrados.length === 0 && !tipoFilter" class="flex flex-center q-py-xl text-grey-4">
+            <div class="text-center">
+              <q-icon name="mdi-shape" size="56px" />
+              <div class="q-mt-sm text-grey-6 text-weight-medium">Sin tipos registrados</div>
+            </div>
+          </div>
+          <div v-else-if="tiposFiltrados.length === 0 && tipoFilter" class="flex flex-center q-py-xl text-grey-4">
+            <div class="text-center">
+              <q-icon name="mdi-magnify" size="48px" />
+              <div class="q-mt-sm text-grey-6 text-weight-medium">Sin resultados para "{{ tipoFilter }}"</div>
+            </div>
+          </div>
+
+          <div v-else class="row q-col-gutter-lg">
+            <div class="col-12 col-sm-6">
+              <div class="text-weight-medium text-grey-7 q-mb-sm" style="font-size: 13px">INCIDENCIAS</div>
+              <div class="list-container">
+                <div v-for="row in tiposFiltrados.filter(t => t.TIPO === 'A')" :key="row.IDTIPO" class="list-row" style="border-left: 3px solid #9CCC65">
+                  <div class="list-left">
+                    <div class="list-avatar"><q-icon name="mdi-shape-outline" size="20px" /></div>
+                    <div class="list-info">
+                      <div class="list-code" style="color: #415111">{{ row.DESCTIPO }}</div>
+                    </div>
+                  </div>
+                  <div class="list-right">
+                    <q-btn flat dense round icon="mdi-delete-outline" color="negative" size="sm" @click="eliminarTipo(row)" />
+                  </div>
+                </div>
+                <div v-if="tiposFiltrados.filter(t => t.TIPO === 'A').length === 0" class="q-pa-md text-center text-grey-5 text-caption">Sin tipos de incidencia</div>
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <div class="text-weight-medium text-grey-7 q-mb-sm" style="font-size: 13px">CIERRES</div>
+              <div class="list-container">
+                <div v-for="row in tiposFiltrados.filter(t => t.TIPO === 'C')" :key="row.IDTIPO" class="list-row" style="border-left: 3px solid #FF8A65">
+                  <div class="list-left">
+                    <div class="list-avatar" style="background: #FB8159; color: #fff"><q-icon name="mdi-check-circle-outline" size="20px" /></div>
+                    <div class="list-info">
+                      <div class="list-code" style="color: #BF360C">{{ row.DESCTIPO }}</div>
+                    </div>
+                  </div>
+                  <div class="list-right">
+                    <q-btn flat dense round icon="mdi-delete-outline" color="negative" size="sm" @click="eliminarTipo(row)" />
+                  </div>
+                </div>
+                <div v-if="tiposFiltrados.filter(t => t.TIPO === 'C').length === 0" class="q-pa-md text-center text-grey-5 text-caption">Sin tipos de cierre</div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <q-dialog v-model="showAddTipo">
+        <q-card style="min-width: 400px; border-radius: 14px">
+          <q-card-section class="bg-accent text-white q-py-md">
+            <div class="row items-center">
+              <q-icon name="mdi-plus-circle" size="22px" class="q-mr-sm" />
+              <div class="col text-weight-bold text-body1">Nuevo tipo</div>
+              <q-btn flat dense icon="mdi-close" v-close-popup />
+            </div>
+          </q-card-section>
+          <q-card-section class="q-pa-lg q-gutter-md">
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Descripción</div>
+              <q-input v-model="nuevoTipoDesc" outlined dense placeholder="Ej: Defecto de fábrica" hide-bottom />
+            </div>
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Categoría</div>
+              <q-select v-model="nuevoTipoTipo" :options="tipoTipoOptions" outlined dense hide-bottom emit-value map-options />
+            </div>
+          </q-card-section>
+          <q-card-section class="bg-grey-1 q-py-md q-px-lg">
+            <div class="row justify-end q-gutter-sm">
+              <q-btn label="Cancelar" flat v-close-popup no-caps class="q-px-md" />
+              <q-btn label="Guardar" color="accent" unelevated :disabled="!nuevoTipoDesc.trim()" :loading="tipoAdding" @click="agregarTipo" no-caps icon="mdi-check" class="q-px-lg" />
+            </div>
+          </q-card-section>
+        </q-card>
+      </q-dialog>
+    </template>
+
     <template v-else>
       <div class="q-pa-lg text-center q-pt-xl text-grey-5">
         <q-icon name="mdi-cog-outline" size="64px" />
@@ -386,6 +490,8 @@ onMounted(async () => {
   await store.loadUsuarios()
   if (section.value === 'permisos') {
     await cargarPermisos()
+  } else if (section.value === 'tipos') {
+    await cargarTipos()
   } else {
     await cargar()
     loading.value = false
@@ -394,11 +500,13 @@ onMounted(async () => {
 
 watch(section, async (val) => {
   if (val === 'permisos') await cargarPermisos()
+  else if (val === 'tipos') await cargarTipos()
 })
 
 async function cargar() { asignaciones.value = await store.listarAsignaciones() }
 async function recargar() {
   if (section.value === 'permisos') await cargarPermisos()
+  else if (section.value === 'tipos') await cargarTipos()
   else await cargar()
 }
 async function guardarFila(row) {
@@ -486,6 +594,80 @@ async function eliminarPermiso(row) {
     })
 }
 
+// ---- Tipos de Incidencia ----
+const tipoLoading = ref(true)
+const tiposInc = ref([])
+const tipoFilter = ref('')
+const showAddTipo = ref(false)
+const nuevoTipoDesc = ref('')
+const nuevoTipoEstado = ref(1)
+const nuevoTipoTipo = ref('A')
+const tipoAdding = ref(false)
+
+const tiposFiltrados = computed(() => {
+  if (!tipoFilter.value) return tiposInc.value
+  const f = tipoFilter.value.toLowerCase()
+  return tiposInc.value.filter(t => t.DESCTIPO.toLowerCase().includes(f))
+})
+
+const dialogTipoColor = computed(() => nuevoTipoTipo.value === 'C' ? 'bg-deep-orange' : 'bg-accent')
+const dialogTipoIcon = computed(() => nuevoTipoTipo.value === 'C' ? 'mdi-check-circle-outline' : 'mdi-shape-outline')
+const dialogTipoLabel = computed(() => nuevoTipoTipo.value === 'C' ? 'Cierre' : 'tipo de Incidencia')
+
+function mostrarAddTipo(tipo) {
+  nuevoTipoTipo.value = tipo
+  showAddTipo.value = true
+}
+
+const tipoEstadoOptions = [
+  { label: 'Activo', value: 1 },
+  { label: 'Inactivo', value: 3 },
+]
+const tipoTipoOptions = [
+  { label: 'Incidencia', value: 'A' },
+  { label: 'Cierre', value: 'C' },
+]
+
+async function cargarTipos() {
+  tipoLoading.value = true
+  try {
+    tiposInc.value = await store.listarTiposInc()
+  } catch (err) { $q.notify({ type: 'negative', message: err.message })
+  } finally { tipoLoading.value = false }
+}
+
+async function agregarTipo() {
+  tipoAdding.value = true
+  try {
+    await store.guardarTipoInc({ descripcion: nuevoTipoDesc.value.trim(), estado: nuevoTipoEstado.value, tipo: nuevoTipoTipo.value })
+    $q.notify({ type: 'positive', message: 'Tipo agregado', timeout: 2000 })
+    showAddTipo.value = false
+    nuevoTipoDesc.value = ''
+    await cargarTipos()
+  } catch (err) { $q.notify({ type: 'negative', message: err.message })
+  } finally { tipoAdding.value = false }
+}
+
+async function eliminarTipo(row) {
+  const total = await store.contarIncidenciasPorTipo(row.IDTIPO)
+  if (total > 0) {
+    $q.dialog({
+      title: 'No se puede eliminar',
+      message: `El tipo "${row.DESCTIPO}" tiene ${total} incidencia${total !== 1 ? 's' : ''} asociada${total !== 1 ? 's' : ''}. Primero debes reasignar o eliminar esas incidencias.`,
+      persistent: true
+    })
+    return
+  }
+  $q.dialog({ title: 'Eliminar', message: `¿Eliminar tipo "${row.DESCTIPO}"?`, cancel: true, persistent: true })
+    .onOk(async () => {
+      try {
+        await store.eliminarTipoInc(row.IDTIPO)
+        tiposInc.value = tiposInc.value.filter(t => t.IDTIPO !== row.IDTIPO)
+        $q.notify({ type: 'positive', message: 'Eliminado', timeout: 1500 })
+      } catch (err) { $q.notify({ type: 'negative', message: err.message }) }
+    })
+}
+
 async function generarDesdeHistorial() {
   generando.value = true
   try {
@@ -551,14 +733,15 @@ async function executeImport() {
 
 .list-container
   background: #fff
-  border-radius: 14px
+  border-radius: 12px
   overflow: hidden
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)
 
 .list-row
   display: flex
   align-items: center
   justify-content: space-between
-  padding: 14px 20px
+  padding: 12px 16px
   border-bottom: 1px solid #f0f0f0
   cursor: pointer
   transition: background 0.12s

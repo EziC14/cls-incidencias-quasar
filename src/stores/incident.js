@@ -24,6 +24,27 @@ export const useIncidentStore = defineStore('incident', {
         "SELECT * FROM CLS.TINCIDTIPO WHERE ESTADO = 3 AND TIPO = 'C' ORDER BY IDTIPO"
       )
     },
+    async listarTiposInc() {
+      return await this._query(
+        "SELECT * FROM CLS.TINCIDTIPO ORDER BY TIPO, IDTIPO"
+      )
+    },
+    async guardarTipoInc(tipo) {
+      await this._query(
+        "INSERT INTO CLS.TINCIDTIPO (DESCTIPO, ESTADO, TIPO) VALUES (?, ?, ?)",
+        [tipo.descripcion, tipo.estado, tipo.tipo]
+      )
+      return { ok: true }
+    },
+    async eliminarTipoInc(id) {
+      await this._query("DELETE FROM CLS.TINCIDTIPO WHERE IDTIPO = ?", [id])
+    },
+    async contarIncidenciasPorTipo(id) {
+      const r = await this._query(
+        "SELECT COUNT(*) AS TOTAL FROM CLS.TINCIDENCIAH WHERE TIPINCD = ?", [id]
+      )
+      return r[0]?.TOTAL || 0
+    },
     async loadUsuarios() {
       const rows = await this._query(
         "SELECT DISTINCT USUARIOCREA FROM CLS.TINCIDENCIAH ORDER BY USUARIOCREA"

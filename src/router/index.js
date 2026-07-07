@@ -23,6 +23,7 @@ const routes = [
       { path: 'config', redirect: '/config/asignaciones' },
       { path: 'config/asignaciones', name: 'ConfigAsignaciones', component: () => import('pages/ConfigPage.vue') },
       { path: 'config/permisos', name: 'ConfigPermisos', component: () => import('pages/ConfigPage.vue') },
+      { path: 'config/tipos', name: 'ConfigTipos', component: () => import('pages/ConfigPage.vue') },
       { path: 'config/general', name: 'ConfigGeneral', component: () => import('pages/ConfigPage.vue') },
       { path: 'config/usuarios', name: 'ConfigUsuarios', component: () => import('pages/ConfigPage.vue') },
       { path: 'config/notificaciones', name: 'ConfigNotificaciones', component: () => import('pages/ConfigPage.vue') }
