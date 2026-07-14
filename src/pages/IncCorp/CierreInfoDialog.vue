@@ -23,7 +23,7 @@
         <div class="row q-col-gutter-sm q-mt-sm">
           <div class="col-6">
             <div class="text-caption text-grey-7 q-mb-xs">Usuario Cierre</div>
-            <q-input :model-value="incidencia?.USUARIOMOD || '—'" outlined dense readonly hide-bottom />
+            <q-input :model-value="incidencia?.USUCIERRE || '—'" outlined dense readonly hide-bottom />
           </div>
           <div class="col-6">
             <div class="text-caption text-grey-7 q-mb-xs">Fecha Modificación</div>

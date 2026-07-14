@@ -144,7 +144,7 @@
                   </div>
                   <div class="col-12 col-sm-6 col-md-4">
                     <div class="text-caption text-grey-7 q-mb-xs">Teléfono</div>
-                    <q-input v-model="tlfContacto" outlined dense hide-bottom />
+                    <q-input v-model="tlfContacto" outlined dense hide-bottom mask="### ### ###" fill-mask=" " />
                   </div>
                   <div class="col-12 col-sm-6 col-md-4">
                     <div class="text-caption text-grey-7 q-mb-xs">Email</div>
@@ -440,6 +440,11 @@ async function registrarIncidencia() {
     $q.notify({ type: 'warning', message: 'Complete los datos requeridos' })
     return
   }
+  const tlf = tlfContacto.value.replace(/\s/g, '')
+  if (tlf && tlf.length !== 9) {
+    $q.notify({ type: 'warning', message: 'El teléfono debe tener 9 dígitos' })
+    return
+  }
   registrando.value = true
   try {
     const cabecera = {
@@ -452,7 +457,7 @@ async function registrarIncidencia() {
       montdev: montoDev.value,
       moneda: moneda.value,
       nomcontacto: nomContacto.value,
-      numtlfo: tlfContacto.value,
+      numtlfo: tlf,
       direccontact: dirContacto.value,
       emailcontact: emailContacto.value,
       comentario: motivo.value,

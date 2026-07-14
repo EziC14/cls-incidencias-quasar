@@ -19,12 +19,14 @@
           <q-space />
           <q-btn
             v-if="selected.length > 0"
-            :label="`Eliminar (${selected.length})`"
-            color="negative"
-            icon="mdi-delete"
+            label="Asignar"
+            color="primary"
             unelevated
+            icon="mdi-account-plus"
+            @click="asignarSelected"
+            style="border-radius: 8px"
+            no-caps
             class="q-mr-sm"
-            @click="confirmDelete"
           />
           <q-btn
             v-if="selected.length > 0"
@@ -76,9 +78,12 @@
               <q-select
                 v-model="filtros.estado"
                 :options="estados"
+                option-value="value"
+                option-label="label"
                 label="Estado"
                 outlined dense class="col-2"
                 clearable hide-bottom
+                emit-value map-options
                 @update:model-value="buscar"
               />
               <q-select
@@ -124,6 +129,7 @@
                 <q-input v-model="filtros.codCli" label="Cód. Cliente" outlined dense class="col-4" hide-bottom />
                 <q-select v-model="filtros.tipoInc" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" label="Tipo" outlined dense class="col-4" clearable hide-bottom emit-value map-options />
                 <q-select v-model="filtros.usuario" :options="store.usuarios" label="Usuario" outlined dense class="col-4" clearable hide-bottom />
+                <q-select v-model="filtros.usuarioCierre" :options="store.usuariosCierre" label="Cerrado por" outlined dense class="col-4" clearable hide-bottom />
                 <q-input v-model="filtros.desde" label="Desde" outlined dense type="date" class="col-4" hide-bottom />
                 <q-input v-model="filtros.hasta" label="Hasta" outlined dense type="date" class="col-4" hide-bottom />
               </div>
@@ -220,6 +226,10 @@
                       <q-icon name="mdi-account-off" size="14px" class="q-mr-xs" />
                       Sin responsable
                     </div>
+                    <div v-if="inc.USUCIERRE" class="flex items-center text-caption" style="color: #00838F">
+                      <q-icon name="mdi-check-circle" size="14px" class="q-mr-xs" />
+                      Cerrado por: {{ inc.USUCIERRE }}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -246,28 +256,6 @@
       </div>
     </template>
   </div>
-
-  <!-- Password dialog -->
-  <q-dialog v-model="showPassword" persistent>
-    <q-card style="min-width: 360px; border-radius: 14px">
-      <q-card-section class="bg-negative text-white q-py-sm" style="border-radius: 14px 14px 0 0; cursor: move" @mousedown.prevent="onHeaderMouseDown">
-        <div class="row items-center">
-          <q-icon name="mdi-shield-lock" size="sm" class="q-mr-sm" />
-          <span class="text-weight-bold">Confirmar eliminación</span>
-        </div>
-      </q-card-section>
-      <q-card-section class="q-pt-md">
-        <div class="text-body2 q-mb-md">Ingrese la contraseña para eliminar {{ selected.length }} incidencia(s):</div>
-        <q-input v-model="deletePassword" type="password" outlined dense autofocus hide-bottom @keyup.enter="executeDelete" />
-      </q-card-section>
-      <q-card-section class="bg-grey-2 q-py-sm" style="border-radius: 0 0 14px 14px">
-        <div class="row justify-end q-gutter-sm">
-          <q-btn label="Cancelar" flat v-close-popup style="border-radius: 8px" no-caps />
-          <q-btn label="Eliminar" color="negative" unelevated @click="executeDelete" :loading="eliminando" style="border-radius: 8px" no-caps />
-        </div>
-      </q-card-section>
-    </q-card>
-  </q-dialog>
 
   <!-- Asignar responsable dialog -->
   <q-dialog v-model="showAsignar" persistent>
@@ -394,9 +382,6 @@ const showFiltros = ref(false)
 const total = ref(0)
 const paginaActual = ref(1)
 const selected = ref([])
-const showPassword = ref(false)
-const deletePassword = ref('')
-const eliminando = ref(false)
 const showAsignar = ref(false)
 const asignarUsuario = ref(null)
 const asignando = ref(false)
@@ -420,40 +405,37 @@ function filtrosIniciales() {
 
 const filtros = ref(filtrosIniciales() || {
   nroIncd: '', codVend: '', codCli: '',
-  tipoInc: null, estado: null, usuario: null, responsable: null,
+  tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null,
   pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '',
   desde: '', hasta: ''
 })
 
 const estados = [
-  { label: 'Pendiente',   value: '22' },
-  { label: 'En Proceso',  value: '26' },
-  { label: 'Atendido',    value: '21' },
-  { label: 'Refacturado', value: '23' },
-  { label: 'Pedido Anulado', value: '24' },
-  { label: 'Emisión NC',  value: '25' },
-  { label: 'Anulado',     value: '99' },
+  { label: 'Pendiente',  value: '22' },
+  { label: 'En Proceso', value: '34' },
+  { label: 'Atendida',   value: '21' },
+  { label: 'Anulada',    value: '37' },
 ]
 
 const tieneFiltros = computed(() =>
   filtros.value.nroIncd || filtros.value.codVend || filtros.value.codCli ||
-  filtros.value.tipoInc || filtros.value.usuario || filtros.value.responsable ||
+  filtros.value.tipoInc || filtros.value.usuario || filtros.value.usuarioCierre || filtros.value.responsable ||
   filtros.value.pedidoSerie || filtros.value.pedidoNro ||
   filtros.value.guia || filtros.value.oc || filtros.value.factura ||
   filtros.value.desde || filtros.value.hasta
 )
 
 function getEstadoColor(estado) {
-  const colors = { '22': 'orange', '26': 'teal', '21': 'green', '23': 'blue', '24': 'red', '25': 'purple' }
+  const colors = { '22': 'orange', '34': 'teal', '21': 'green', '37': 'red' }
   return colors[estado] || 'grey'
 }
 function getEstadoLabel(estado) {
-  const labels = { '22': 'Pendiente', '26': 'En Proceso', '21': 'Atendido', '23': 'Refacturado', '24': 'Pedido Anulado', '25': 'Emisión NC' }
+  const labels = { '22': 'Pendiente', '34': 'En Proceso', '21': 'Atendida', '37': 'Anulada' }
   return labels[estado] || estado
 }
 
 onMounted(async () => {
-  await Promise.all([store.loadTipos(), store.loadUsuarios()])
+  await Promise.all([store.loadTipos(), store.loadUsuarios(), store.loadUsuariosCierre()])
   if (!localStorage.getItem(STORAGE_KEY)) {
     filtros.value.estado = { label: 'Pendiente', value: '22' }
   }
@@ -468,7 +450,8 @@ async function cargarPagina(pagina) {
     const f = {
       ...filtros.value,
       estado: filtros.value.estado?.value ?? filtros.value.estado,
-      responsable: filtros.value.responsable?.value ?? filtros.value.responsable
+      responsable: filtros.value.responsable?.value ?? filtros.value.responsable,
+      usuarioCierre: filtros.value.usuarioCierre?.value ?? filtros.value.usuarioCierre
     }
     if (f.desde) f.desde = f.desde.replace(/-/g, '')
     if (f.hasta) f.hasta = f.hasta.replace(/-/g, '')
@@ -501,7 +484,7 @@ function aplicarFiltros() {
 
 function limpiarFiltros() {
   localStorage.removeItem(STORAGE_KEY)
-  filtros.value = { nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
+  filtros.value = { nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
   showFiltros.value = false
   buscar()
 }
@@ -517,39 +500,12 @@ function toggleSelection(id) {
 }
 
 function asignarSelected() {
-  const noPendientes = incidencias.value.filter(i => selected.value.includes(i.ID) && i.ESTADOINCD !== '22' && i.ESTADOINCD !== '26')
+  const noPendientes = incidencias.value.filter(i => selected.value.includes(i.ID) && i.ESTADOINCD !== '22')
   if (noPendientes.length > 0) {
-    $q.notify({ type: 'warning', message: 'Solo se puede asignar responsable a incidencias Pendiente o En Proceso' })
+    $q.notify({ type: 'warning', message: 'Solo se puede asignar responsable a incidencias Pendiente' })
     return
   }
   showAsignar.value = true
-}
-
-function confirmDelete() {
-  deletePassword.value = ''
-  showPassword.value = true
-}
-
-async function executeDelete() {
-  if (deletePassword.value !== 'Tones') {
-    $q.notify({ type: 'negative', message: 'Contraseña incorrecta' })
-    return
-  }
-  eliminando.value = true
-  try {
-    const usuario = auth.usuario || 'ELIMINACION'
-    for (const id of selected.value) {
-      await store.eliminarIncidencia(id, usuario)
-    }
-    $q.notify({ type: 'positive', message: `${selected.value.length} incidencia(s) eliminada(s)` })
-    selected.value = []
-    showPassword.value = false
-    await cargarPagina(1)
-  } catch (err) {
-    $q.notify({ type: 'negative', message: 'Error al eliminar' })
-  } finally {
-    eliminando.value = false
-  }
 }
 
 // ── Importar Excel ──────────────────────────────────────────────────
@@ -666,7 +622,7 @@ async function exportar() {
   exportando.value = true
   try {
     const data = await store.exportarIncidencias(f)
-    const labels = { '22': 'Pendiente', '26': 'En Proceso', '21': 'Atendido', '23': 'Refacturado', '24': 'Pedido Anulado', '25': 'Emisión NC' }
+  const labels = { '33': 'Pendiente', '34': 'En Proceso', '35': 'Atendida', '36': 'Anulada', '22': 'Pendiente', '21': 'Atendido', '23': 'Refacturado', '24': 'Pedido Anulado', '25': 'Emisión NC', '26': 'Anulado' }
     const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SETIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']
 
     const columns = [

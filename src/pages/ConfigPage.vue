@@ -202,40 +202,50 @@
             </div>
           </div>
 
-          <div v-else class="row q-col-gutter-lg">
+          <div v-else class="row q-col-gutter-sm">
             <div class="col-12 col-sm-6">
-              <div class="text-weight-medium text-grey-7 q-mb-sm" style="font-size: 13px">INCIDENCIAS</div>
-              <div class="list-container">
-                <div v-for="row in tiposFiltrados.filter(t => t.TIPO === 'A')" :key="row.IDTIPO" class="list-row" style="border-left: 3px solid #9CCC65">
-                  <div class="list-left">
-                    <div class="list-avatar"><q-icon name="mdi-shape-outline" size="20px" /></div>
-                    <div class="list-info">
-                      <div class="list-code" style="color: #415111">{{ row.DESCTIPO }}</div>
-                    </div>
+              <div class="flex items-center q-mb-md q-pl-sm">
+                <div class="tipos-section-dot" style="background: #689F38"></div>
+                <span class="text-weight-bold text-grey-7" style="font-size: 13px; letter-spacing: 0.3px">INCIDENCIAS</span>
+              </div>
+              <q-card v-for="row in tiposFiltrados.filter(t => t.TIPO === 'A')" :key="row.IDTIPO" class="tipos-card q-mb-sm">
+                <div class="tipos-card-bar" style="background: #9CCC65"></div>
+                <div class="tipos-card-body">
+                  <div class="tipos-card-icon" style="background: #E8F5E9; color: #558B2F"><q-icon name="mdi-shape-outline" size="18px" /></div>
+                  <div class="tipos-card-content">
+                    <div class="tipos-card-title">{{ row.DESCTIPO }}</div>
+                    <div class="tipos-card-meta">ID {{ row.IDTIPO }}</div>
                   </div>
-                  <div class="list-right">
+                  <div class="tipos-card-actions">
+                    <q-toggle :model-value="Boolean(Number(row.ESTADO))" @update:model-value="cambiarEstadoTipo(row, $event ? 1 : 0)" dense size="sm" color="green" />
+                    <span class="text-caption" :class="Number(row.ESTADO) === 1 ? 'text-green-8 text-weight-medium' : 'text-grey-5'" style="font-size: 11px; min-width: 40px">{{ Number(row.ESTADO) === 1 ? 'Activo' : 'Inactivo' }}</span>
                     <q-btn flat dense round icon="mdi-delete-outline" color="negative" size="sm" @click="eliminarTipo(row)" />
                   </div>
                 </div>
-                <div v-if="tiposFiltrados.filter(t => t.TIPO === 'A').length === 0" class="q-pa-md text-center text-grey-5 text-caption">Sin tipos de incidencia</div>
-              </div>
+              </q-card>
+              <div v-if="tiposFiltrados.filter(t => t.TIPO === 'A').length === 0" class="text-center q-py-md text-grey-5 text-caption">Sin tipos de incidencia</div>
             </div>
             <div class="col-12 col-sm-6">
-              <div class="text-weight-medium text-grey-7 q-mb-sm" style="font-size: 13px">CIERRES</div>
-              <div class="list-container">
-                <div v-for="row in tiposFiltrados.filter(t => t.TIPO === 'C')" :key="row.IDTIPO" class="list-row" style="border-left: 3px solid #FF8A65">
-                  <div class="list-left">
-                    <div class="list-avatar" style="background: #FB8159; color: #fff"><q-icon name="mdi-check-circle-outline" size="20px" /></div>
-                    <div class="list-info">
-                      <div class="list-code" style="color: #BF360C">{{ row.DESCTIPO }}</div>
-                    </div>
+              <div class="flex items-center q-mb-md q-pl-sm">
+                <div class="tipos-section-dot" style="background: #E64A19"></div>
+                <span class="text-weight-bold text-grey-7" style="font-size: 13px; letter-spacing: 0.3px">ESTADOS</span>
+              </div>
+              <q-card v-for="row in tiposFiltrados.filter(t => t.TIPO === 'E')" :key="row.IDTIPO" class="tipos-card q-mb-sm">
+                <div class="tipos-card-bar" style="background: #FF8A65"></div>
+                <div class="tipos-card-body">
+                  <div class="tipos-card-icon" style="background: #FBE9E7; color: #BF360C"><q-icon name="mdi-check-circle-outline" size="18px" /></div>
+                  <div class="tipos-card-content">
+                    <div class="tipos-card-title">{{ row.DESCTIPO }}</div>
+                    <div class="tipos-card-meta">ID {{ row.IDTIPO }}</div>
                   </div>
-                  <div class="list-right">
+                  <div class="tipos-card-actions">
+                    <q-toggle :model-value="Boolean(Number(row.ESTADO))" @update:model-value="cambiarEstadoTipo(row, $event ? 1 : 0)" dense size="sm" color="green" />
+                    <span class="text-caption" :class="Number(row.ESTADO) === 1 ? 'text-green-8 text-weight-medium' : 'text-grey-5'" style="font-size: 11px; min-width: 40px">{{ Number(row.ESTADO) === 1 ? 'Activo' : 'Inactivo' }}</span>
                     <q-btn flat dense round icon="mdi-delete-outline" color="negative" size="sm" @click="eliminarTipo(row)" />
                   </div>
                 </div>
-                <div v-if="tiposFiltrados.filter(t => t.TIPO === 'C').length === 0" class="q-pa-md text-center text-grey-5 text-caption">Sin tipos de cierre</div>
-              </div>
+              </q-card>
+              <div v-if="tiposFiltrados.filter(t => t.TIPO === 'E').length === 0" class="text-center q-py-md text-grey-5 text-caption">Sin estados</div>
             </div>
           </div>
         </template>
@@ -258,6 +268,10 @@
             <div>
               <div class="text-caption text-grey-7 q-mb-xs">Categoría</div>
               <q-select v-model="nuevoTipoTipo" :options="tipoTipoOptions" outlined dense hide-bottom emit-value map-options />
+            </div>
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Estado</div>
+              <q-select v-model="nuevoTipoEstado" :options="tipoEstadoOptions" outlined dense hide-bottom emit-value map-options />
             </div>
           </q-card-section>
           <q-card-section class="bg-grey-1 q-py-md q-px-lg">
@@ -487,7 +501,7 @@ function seleccionarUsuario(user) {
 }
 
 onMounted(async () => {
-  await store.loadUsuarios()
+  await Promise.all([store.loadUsuarios(), store.loadUsuariosCierre()])
   if (section.value === 'permisos') {
     await cargarPermisos()
   } else if (section.value === 'tipos') {
@@ -610,9 +624,9 @@ const tiposFiltrados = computed(() => {
   return tiposInc.value.filter(t => t.DESCTIPO.toLowerCase().includes(f))
 })
 
-const dialogTipoColor = computed(() => nuevoTipoTipo.value === 'C' ? 'bg-deep-orange' : 'bg-accent')
-const dialogTipoIcon = computed(() => nuevoTipoTipo.value === 'C' ? 'mdi-check-circle-outline' : 'mdi-shape-outline')
-const dialogTipoLabel = computed(() => nuevoTipoTipo.value === 'C' ? 'Cierre' : 'tipo de Incidencia')
+const dialogTipoColor = computed(() => nuevoTipoTipo.value === 'E' ? 'bg-deep-orange' : 'bg-accent')
+const dialogTipoIcon = computed(() => nuevoTipoTipo.value === 'E' ? 'mdi-check-circle-outline' : 'mdi-shape-outline')
+const dialogTipoLabel = computed(() => nuevoTipoTipo.value === 'E' ? 'Estado' : 'tipo de Incidencia')
 
 function mostrarAddTipo(tipo) {
   nuevoTipoTipo.value = tipo
@@ -621,11 +635,11 @@ function mostrarAddTipo(tipo) {
 
 const tipoEstadoOptions = [
   { label: 'Activo', value: 1 },
-  { label: 'Inactivo', value: 3 },
+  { label: 'Inactivo', value: 0 },
 ]
 const tipoTipoOptions = [
   { label: 'Incidencia', value: 'A' },
-  { label: 'Cierre', value: 'C' },
+  { label: 'Estado', value: 'E' },
 ]
 
 async function cargarTipos() {
@@ -666,6 +680,13 @@ async function eliminarTipo(row) {
         $q.notify({ type: 'positive', message: 'Eliminado', timeout: 1500 })
       } catch (err) { $q.notify({ type: 'negative', message: err.message }) }
     })
+}
+
+async function cambiarEstadoTipo(row, estado) {
+  try {
+    await store.toggleEstadoTipo(row.IDTIPO, estado)
+    row.ESTADO = estado
+  } catch (err) { $q.notify({ type: 'negative', message: err.message }) }
 }
 
 async function generarDesdeHistorial() {
@@ -813,6 +834,60 @@ async function executeImport() {
 
   &:hover
     border-color: #D2E186
+
+.tipos-section-dot
+  width: 8px
+  height: 8px
+  border-radius: 50%
+  margin-right: 8px
+  flex-shrink: 0
+
+.tipos-card
+  border-radius: 10px
+  overflow: hidden
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)
+
+.tipos-card-bar
+  height: 4px
+  width: 100%
+
+.tipos-card-body
+  display: flex
+  align-items: center
+  padding: 12px 16px
+  gap: 14px
+
+.tipos-card-icon
+  width: 36px
+  height: 36px
+  border-radius: 10px
+  display: flex
+  align-items: center
+  justify-content: center
+  flex-shrink: 0
+
+.tipos-card-content
+  flex: 1
+  min-width: 0
+
+.tipos-card-title
+  font-size: 14px
+  font-weight: 600
+  color: #37474f
+  line-height: 1.3
+
+.tipos-card-meta
+  font-size: 12px
+  color: #90a4ae
+  margin-top: 2px
+
+.tipos-card-actions
+  display: flex
+  align-items: center
+  flex-shrink: 0
+  gap: 2px
+
+// Selector dialog
 
 // Selector dialog
 .selector-item

@@ -11,13 +11,9 @@
       </q-card-section>
       <q-card-section class="q-pt-md q-pb-sm">
         <div class="row q-col-gutter-sm">
-          <div class="col-6">
+          <div class="col-12">
             <div class="text-caption text-grey-7 q-mb-xs">Tipo Incidencia Real</div>
             <q-select v-model="tipoInc" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" outlined dense hide-bottom emit-value map-options />
-          </div>
-          <div class="col-6">
-            <div class="text-caption text-grey-7 q-mb-xs">Tipo Cierre</div>
-            <q-select v-model="tipoCierre" :options="store.tiposCierre" option-value="IDTIPO" option-label="DESCTIPO" outlined dense hide-bottom emit-value map-options />
           </div>
         </div>
         <div class="q-mt-sm">
@@ -60,7 +56,6 @@ const visible = ref(props.modelValue)
 const { onHeaderMouseDown } = useDraggable()
 
 const tipoInc = ref(null)
-const tipoCierre = ref(null)
 const motivo = ref('')
 const fecha = ref(date.formatDate(Date.now(), 'YYYY-MM-DD'))
 const guardando = ref(false)
@@ -70,11 +65,11 @@ watch(visible, (v) => { emit('update:modelValue', v) })
 
 onMounted(() => {
   store.loadTipos()
-  store.loadTiposCierre()
+  store.loadEstados()
 })
 
 async function guardar() {
-  if (!tipoInc.value || !tipoCierre.value || !motivo.value) {
+  if (!tipoInc.value || !motivo.value) {
     $q.notify({ type: 'warning', message: 'Complete todos los campos' })
     return
   }
@@ -85,8 +80,7 @@ async function guardar() {
       usuario: auth.usuario,
       fecha: date.formatDate(Date.now(), 'YYYYMMDD'),
       motivo: motivo.value,
-      tipo: tipoInc.value,
-      tipcierre: tipoCierre.value
+      tipo: tipoInc.value
     })
     emit('saved')
     visible.value = false

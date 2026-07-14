@@ -4,8 +4,9 @@ import { useAuthStore } from './auth'
 export const useIncidentStore = defineStore('incident', {
   state: () => ({
     tipos: [],
-    tiposCierre: [],
+    estados: [],
     usuarios: [],
+    usuariosCierre: [],
     currentIncident: null,
     currentDetails: []
   }),
@@ -19,9 +20,9 @@ export const useIncidentStore = defineStore('incident', {
         "SELECT * FROM CLS.TINCIDTIPO WHERE ESTADO = 1 AND TIPO = 'A' ORDER BY IDTIPO"
       )
     },
-    async loadTiposCierre() {
-      this.tiposCierre = await this._query(
-        "SELECT * FROM CLS.TINCIDTIPO WHERE ESTADO = 3 AND TIPO = 'C' ORDER BY IDTIPO"
+    async loadEstados() {
+      this.estados = await this._query(
+        "SELECT * FROM CLS.TINCIDTIPO WHERE ESTADO = 1 AND TIPO = 'E' ORDER BY IDTIPO"
       )
     },
     async listarTiposInc() {
@@ -36,8 +37,12 @@ export const useIncidentStore = defineStore('incident', {
       )
       return { ok: true }
     },
-    async eliminarTipoInc(id) {
+      async eliminarTipoInc(id) {
       await this._query("DELETE FROM CLS.TINCIDTIPO WHERE IDTIPO = ?", [id])
+    },
+    async toggleEstadoTipo(id, estado) {
+      await this._query("UPDATE CLS.TINCIDTIPO SET ESTADO = ? WHERE IDTIPO = ?", [estado, id])
+      return { ok: true }
     },
     async contarIncidenciasPorTipo(id) {
       const r = await this._query(
@@ -47,9 +52,15 @@ export const useIncidentStore = defineStore('incident', {
     },
     async loadUsuarios() {
       const rows = await this._query(
-        "SELECT DISTINCT USUARIOCREA FROM CLS.TINCIDENCIAH ORDER BY USUARIOCREA"
+        "SELECT DISTINCT USUARIOCREA FROM CLS.TINCIDENCIAH UNION SELECT DISTINCT USUARIOMOD FROM CLS.TINCIDENCIAH WHERE USUARIOMOD IS NOT NULL UNION SELECT DISTINCT USUCIERRE FROM CLS.TINCIDENCIAH WHERE USUCIERRE IS NOT NULL ORDER BY 1"
       )
       this.usuarios = rows.map(r => r.USUARIOCREA)
+    },
+    async loadUsuariosCierre() {
+      const rows = await this._query(
+        "SELECT DISTINCT USUCIERRE FROM CLS.TINCIDENCIAH WHERE USUCIERRE IS NOT NULL ORDER BY 1"
+      )
+      this.usuariosCierre = rows.map(r => r.USUCIERRE)
     },
     async searchPedido(serie, correlativo) {
       const rows = await this._query(
@@ -102,7 +113,7 @@ export const useIncidentStore = defineStore('incident', {
 
     // ── PAGINADO ──────────────────────────────────────────────────────────
     async contarIncidencias(filtros) {
-      let sql = "SELECT COUNT(*) AS TOTAL FROM (SELECT DISTINCT H.ID FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE H.ESTADOINCD NOT IN ('3', '99')"
+      let sql = "SELECT COUNT(*) AS TOTAL FROM (SELECT DISTINCT H.ID FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE 1=1"
       const params = []
       sql = this._aplicarFiltros(sql, params, filtros)
       sql += ') T'
@@ -111,7 +122,7 @@ export const useIncidentStore = defineStore('incident', {
     },
 
     async listarIncidencias(filtros, pagina = 1, porPagina = 50) {
-      let sql = "SELECT DISTINCT H.*, TP.DESCTIPO, C.CLINOM FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE H.ESTADOINCD NOT IN ('3', '99')"
+      let sql = "SELECT DISTINCT H.*, TP.DESCTIPO, C.CLINOM FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE 1=1"
       const params = []
       sql = this._aplicarFiltros(sql, params, filtros)
       sql += ' ORDER BY H.ID DESC'
@@ -133,6 +144,7 @@ export const useIncidentStore = defineStore('incident', {
       if (filtros.tipoInc)    { sql += ' AND H.TIPINCD = ?';           params.push(filtros.tipoInc) }
       if (filtros.estado)     { sql += ' AND H.ESTADOINCD = ?';        params.push(filtros.estado) }
       if (filtros.usuario)    { sql += ' AND H.USUARIOCREA = ?';       params.push(filtros.usuario) }
+      if (filtros.usuarioCierre) { sql += ' AND H.USUCIERRE = ?';      params.push(filtros.usuarioCierre) }
       if (filtros.responsable === '__UNASSIGNED__') { sql += " AND (H.USRENC IS NULL OR H.USRENC = '')" }
       else if (filtros.responsable) { sql += ' AND H.USRENC = ?';            params.push(filtros.responsable) }
       if (filtros.pedidoSerie) { sql += ' AND H.PHPVTA = ?';           params.push(filtros.pedidoSerie) }
@@ -141,10 +153,6 @@ export const useIncidentStore = defineStore('incident', {
       if (filtros.oc)         { sql += ' AND P.PHREF1 = ?';            params.push(filtros.oc) }
       if (filtros.factura)    { sql += " AND (CAST(D.PDTDOC AS VARCHAR(10)) LIKE ? OR CAST(D.PDFABO AS VARCHAR(20)) LIKE ?)"; params.push(`%${filtros.factura}%`, `%${filtros.factura}%`) }
       if (filtros.desde && filtros.hasta) { sql += ' AND H.FECHAINCID >= ? AND H.FECHAINCID <= ?'; params.push(filtros.desde, filtros.hasta) }
-      const sinFiltros = !filtros.nroIncd && !filtros.codVend && !filtros.codCli && !filtros.tipoInc && !filtros.estado && !filtros.usuario && !filtros.responsable && !filtros.desde && !filtros.pedidoSerie && !filtros.pedidoNro && !filtros.guia && !filtros.oc && !filtros.factura
-      if (sinFiltros) {
-        sql += " AND SUBSTR(CHAR(H.FECHAINCID), 5, 2) = SUBSTR(CHAR(CURRENT DATE, ISO), 6, 2) AND SUBSTR(CHAR(H.FECHAINCID), 1, 4) = SUBSTR(CHAR(CURRENT DATE, ISO), 1, 4)"
-      }
       return sql
     },
     // ─────────────────────────────────────────────────────────────────────
@@ -195,7 +203,7 @@ export const useIncidentStore = defineStore('incident', {
       const t = (v, len) => (v == null ? '' : String(v)).slice(0, len)
       await this._query(
         `INSERT INTO CLS.TINCIDENCIAH (CANAL, CODVEND, CODCLI, PHPVTA, PHNUME, FECHAINCID, MONTDEV, MONEDA, NOMCONTACTO, NUMTLFO, DIRECCONT, EMAILCONT, COMENTARIO, TIPINCD, ESTADOINCD, USUARIOCREA, FECHACREA, USRENC, EJERCICIO, PERIODO, ALMACEN, VALE) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '22', ?, TO_CHAR(CURRENT DATE, 'YYYYMMDD'), ?, ?, ?, ?, ?)`,
-        [t(body.canal, 10), t(body.codvend, 20), t(body.codcli, 20), body.phpvta, body.phnume, body.fechaincid, body.montdev, t(body.moneda, 2), t(body.nomcontacto, 50), t(body.numtlfo, 20), t(body.direccontact, 100), t(body.emailcontact, 60), t(body.comentario, 200), t(body.tipincd, 10), t(body.usuariocrea, 20), t(body.usrenc, 20), body.ejercicio, body.periodo, t(body.almacen, 10), body.vale]
+        [t(body.canal, 10), t(body.codvend, 20), t(body.codcli, 20), body.phpvta, body.phnume, body.fechaincid, body.montdev, t(body.moneda, 2), t(body.nomcontacto, 50), t(body.numtlfo, 10), t(body.direccontact, 100), t(body.emailcontact, 60), t(body.comentario, 200), t(body.tipincd, 10), t(body.usuariocrea, 20), t(body.usrenc, 20), body.ejercicio, body.periodo, t(body.almacen, 10), body.vale]
       )
       return { ok: true }
     },
@@ -221,31 +229,24 @@ export const useIncidentStore = defineStore('incident', {
       )
       return rows[0]?.ID || 0
     },
+    async cerrarIncidencia(body) {
+      const t = (v, len) => (v == null ? '' : String(v)).slice(0, len)
+      await this._query(
+        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '21', TIPINCDREAL = ?, MOTCIERRE = ?, FECHCIERRE = ?, USUCIERRE = ?, USUARIOMOD = ?, FECHAMOD = ? WHERE ID = ?",
+        [body.tipo, t(body.motivo, 200), body.fecha, t(body.usuario, 20), t(body.usuario, 20), body.fecha, body.id]
+      )
+      return { ok: true }
+    },
     async iniciarAtencion(id, usuario) {
       await this._query(
-        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '26', USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ? AND ESTADOINCD = '22'",
+        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '34', USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ? AND ESTADOINCD = '22'",
         [usuario, id]
       )
       return { ok: true }
     },
     async reabrirIncidencia(id, usuario) {
       await this._query(
-        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '22', USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ? AND ESTADOINCD = '26'",
-        [usuario, id]
-      )
-      return { ok: true }
-    },
-    async cerrarIncidencia(body) {
-      const t = (v, len) => (v == null ? '' : String(v)).slice(0, len)
-      await this._query(
-        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = ?, TIPINCDREAL = ?, MOTCIERRE = ?, FECHCIERRE = ?, USUARIOMOD = ?, FECHAMOD = ? WHERE ID = ?",
-        [body.tipcierre, body.tipo, t(body.motivo, 200), body.fecha, t(body.usuario, 20), body.fecha, body.id]
-      )
-      return { ok: true }
-    },
-    async eliminarIncidencia(id, usuario) {
-      await this._query(
-        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '99', USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ?",
+        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '22', USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ? AND ESTADOINCD = '34'",
         [usuario, id]
       )
       return { ok: true }
