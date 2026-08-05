@@ -622,7 +622,7 @@ async function exportar() {
   exportando.value = true
   try {
     const data = await store.exportarIncidencias(f)
-  const labels = { '33': 'Pendiente', '34': 'En Proceso', '35': 'Atendida', '36': 'Anulada', '22': 'Pendiente', '21': 'Atendido', '23': 'Refacturado', '24': 'Pedido Anulado', '25': 'Emisión NC', '26': 'Anulado' }
+  const labels = { '22': 'Pendiente', '34': 'En Proceso', '21': 'Atendida', '37': 'Anulada' }
     const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SETIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']
 
     const columns = [
@@ -639,8 +639,9 @@ async function exportar() {
       { header: 'PEDIDO', key: 'PEDIDO' },
       { header: 'RESPONSABLE', key: 'RESPONSABLE' },
       { header: 'USUARIO', key: 'USUARIO' },
-      { header: 'ORIGEN', key: 'ORIGEN' },
+      { header: 'VENDEDOR', key: 'VENDEDOR' },
       { header: 'COMENTARIO', key: 'COMENTARIO' },
+      { header: 'TIPO INCIDENCIA REAL', key: 'TIPO INCIDENCIA REAL' },
       { header: 'CÓDIGO', key: 'CÓDIGO' },
       { header: 'PRODUCTO', key: 'PRODUCTO' },
       { header: 'MARCA', key: 'MARCA' },
@@ -656,7 +657,7 @@ async function exportar() {
     ws.columns = columns.map(c => ({
       header: c.header,
       key: c.key,
-      width: c.key === 'CLIENTE' ? 40 : c.key === 'COMENTARIO' ? 50 : c.key === 'SEGUIMIENTO ATC' ? 30 : c.key === 'N° INCIDENCIA' ? 16 : c.key === 'MES' ? 12 : c.key === 'FECHA INGRESO INCID SISTEMA' ? 20 : c.key === 'CD CLIENTE' ? 12 : c.key === 'AREA' ? 10 : c.key === 'TIPO DE INCIDENCIA' ? 22 : c.key === 'PEDIDO' ? 10 : c.key === 'CÓDIGO' ? 14 : c.key === 'PRODUCTO' ? 35 : c.key === 'MARCA' ? 20 : 16
+      width: c.key === 'CLIENTE' ? 40 : c.key === 'COMENTARIO' ? 50 : c.key === 'TIPO INCIDENCIA REAL' ? 40 : c.key === 'SEGUIMIENTO ATC' ? 30 : c.key === 'N° INCIDENCIA' ? 16 : c.key === 'MES' ? 12 : c.key === 'FECHA INGRESO INCID SISTEMA' ? 20 : c.key === 'CD CLIENTE' ? 12 : c.key === 'AREA' ? 10 : c.key === 'TIPO DE INCIDENCIA' ? 22 : c.key === 'PEDIDO' ? 10 : c.key === 'CÓDIGO' ? 14 : c.key === 'PRODUCTO' ? 35 : c.key === 'MARCA' ? 20 : 16
     }))
 
     const headerRow = ws.getRow(1)
@@ -688,8 +689,9 @@ async function exportar() {
         'PEDIDO': r.PHNUME,
         'RESPONSABLE': r.USRENC || '',
         'USUARIO': r.USUARIOCREA || '',
-        'ORIGEN': '',
+        'VENDEDOR': r.AGENOM || '',
         'COMENTARIO': r.COMENTARIO || '',
+        'TIPO INCIDENCIA REAL': r.DESCTIPOCIERRE || '',
         'CÓDIGO': '',
         'PRODUCTO': '',
         'MARCA': '',
