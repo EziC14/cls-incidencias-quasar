@@ -453,7 +453,7 @@ async function registrarIncidencia() {
       codcli: pedido.value.PHCLIE,
       phpvta: Number(serie.value),
       phnume: Number(correlativo.value),
-      fechaincid: Number(fechaInc.value),
+      fechaincid: Number(fechaInc.value.replace(/-/g, '')),
       montdev: montoDev.value,
       moneda: moneda.value,
       nomcontacto: nomContacto.value,

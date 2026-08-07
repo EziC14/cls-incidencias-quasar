@@ -354,7 +354,7 @@ async function registrarIncidencia() {
       codcli: codCli.value,
       phpvta: 0,
       phnume: 0,
-      fechaincid: Number(fechaInc.value),
+      fechaincid: Number(fechaInc.value.replace(/-/g, '')),
       montdev: montoDev.value,
       moneda: 0,
       nomcontacto: nomContacto.value,
