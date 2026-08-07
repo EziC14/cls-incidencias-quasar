@@ -157,7 +157,7 @@
                 <q-list dense padding>
                   <q-item v-for="(item, i) in itemsVale" :key="i" clickable v-ripple :class="selectedItems.find(s => s.MDCOAR === item.MDCOAR) ? 'bg-primary text-white' : i % 2 === 0 ? 'bg-grey-1' : ''" @click="toggleItem(item)">
                     <q-item-section side>
-                      <q-checkbox :model-value="!!selectedItems.find(s => s.MDCOAR === item.MDCOAR)" dense />
+                      <q-checkbox :model-value="!!selectedItems.find(s => s.MDCOAR === item.MDCOAR)" dense @click.stop @update:model-value="toggleItem(item)" />
                     </q-item-section>
                     <q-item-section>
                       <q-item-label class="text-weight-medium">{{ item.MDCOAR }}</q-item-label>

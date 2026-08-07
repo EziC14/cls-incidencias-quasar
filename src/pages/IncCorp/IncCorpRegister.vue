@@ -180,7 +180,7 @@
                   <q-icon name="mdi-package" size="sm" class="q-mr-sm" />
                   <span class="text-weight-bold">Items del Pedido ({{ itemsDisponibles.length }})</span>
                   <q-space />
-                  <q-btn label="Todo" color="white" outline dense @click="toggleAllItems" size="sm" class="q-mr-sm" />
+                  <q-btn label="Todo" color="white" outline dense @click="toggleAllItems" class="q-mr-sm" />
                   <q-btn label="Agregar" color="white" outline dense @click="agregarProductos" :disable="selectedItems.length === 0" icon="mdi-arrow-right" />
                 </div>
               </q-card-section>
@@ -188,7 +188,7 @@
                 <q-list dense padding>
                   <q-item v-for="(item, i) in itemsDisponibles" :key="item._idx" clickable v-ripple :class="selectedItems.find(s => s._idx === item._idx) ? 'bg-primary text-white' : i % 2 === 0 ? 'bg-grey-1' : ''" @click="toggleItem(item)" style="border-radius: 8px; margin: 2px 0">
                     <q-item-section side>
-                      <q-checkbox :model-value="!!selectedItems.find(s => s._idx === item._idx)" dense @click.stop />
+                      <q-checkbox :model-value="!!selectedItems.find(s => s._idx === item._idx)" dense @click.stop @update:model-value="toggleItem(item)" />
                     </q-item-section>
                     <q-item-section>
                       <q-item-label class="text-weight-medium">{{ item.PDARTI }}</q-item-label>
