@@ -8,12 +8,12 @@
         <div class="text-caption text-grey-7">Detalle de Incidencia Corporativa</div>
       </div>
       <q-space />
-      <q-btn v-if="incidencia?.ESTADOINCD === '22'" label="Iniciar" color="accent" icon="mdi-play-circle" @click="iniciarAtencion" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="incidencia?.ESTADOINCD === '34'" label="Volver a Pendiente" color="orange" icon="mdi-undo" unelevated @click="reabrirIncidencia" class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34'" label="Cerrar" color="primary" icon="mdi-check-circle" @click="openCierre" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar" color="accent" icon="mdi-play-circle" @click="iniciarAtencion" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Volver a Pendiente" color="orange" icon="mdi-undo" unelevated @click="reabrirIncidencia" class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar" color="primary" icon="mdi-check-circle" @click="openCierre" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
       <q-btn v-if="incidencia?.ESTADOINCD !== '22' && incidencia?.ESTADOINCD !== '34'" label="Ver Cierre" color="secondary" icon="mdi-check-circle" @click="openCierreInfo" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
       <q-btn label="Más Info" color="grey-8" icon="mdi-information-outline" @click="openInfo" flat class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn label="Historial" color="secondary" icon="mdi-history" @click="openHistorial" flat style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin" label="Historial" color="secondary" icon="mdi-history" @click="openHistorial" flat style="height: 36px; border-radius: 8px" no-caps />
     </div>
 
     <div v-if="incidencia" class="row q-col-gutter-sm">
@@ -78,7 +78,7 @@
                 <div class="text-caption text-grey-7 q-mb-xs">Responsable</div>
                 <div class="text-body2 text-weight-medium row items-center">
                   <span>{{ incidencia.USRENC || '—' }}</span>
-                  <q-btn flat dense round icon="mdi-pencil" size="xs" color="grey-6" class="q-ml-xs" @click="editarResponsable = true" v-if="incidencia.ESTADOINCD === '22' || incidencia.ESTADOINCD === '34'" />
+                  <q-btn flat dense round icon="mdi-pencil" size="xs" color="grey-6" class="q-ml-xs" @click="editarResponsable = true" v-if="auth.isAdmin && (incidencia.ESTADOINCD === '22' || incidencia.ESTADOINCD === '34')" />
                 </div>
               </div>
             </div>

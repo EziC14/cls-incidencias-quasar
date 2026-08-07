@@ -18,7 +18,7 @@
           </div>
           <q-space />
 <q-btn
-            v-if="selected.length > 0"
+            v-if="auth.isAdmin && selected.length > 0"
             label="Asignar"
             color="primary"
             unelevated
@@ -29,7 +29,7 @@
             class="q-mr-sm"
           />
           <q-btn
-            v-if="selected.length > 0"
+            v-if="auth.isAdmin && selected.length > 0"
             label="Anular"
             color="negative"
             unelevated
@@ -40,7 +40,7 @@
             class="q-mr-sm"
           />
           <q-btn
-            v-if="incidencias.length > 0"
+            v-if="auth.isAdmin && incidencias.length > 0"
             label="Exportar"
             color="accent"
             icon="mdi-file-export"
@@ -50,6 +50,7 @@
             @click="exportar"
           />
           <q-btn
+            v-if="auth.isAdmin"
             label="Importar Excel"
             color="secondary"
             icon="mdi-file-excel"
