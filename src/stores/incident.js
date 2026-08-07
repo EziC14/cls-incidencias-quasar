@@ -251,6 +251,14 @@ export const useIncidentStore = defineStore('incident', {
       )
       return { ok: true }
     },
+    async anularIncidencia(id, usuario, motivo) {
+      const t = (v, len) => (v == null ? '' : String(v)).slice(0, len)
+      await this._query(
+        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '37', MOTCIERRE = ?, FECHCIERRE = TO_CHAR(CURRENT DATE, 'YYYYMMDD'), USUCIERRE = ?, USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ? AND ESTADOINCD IN ('22','34')",
+        [t(motivo, 200), t(usuario, 20), t(usuario, 20), id]
+      )
+      return { ok: true }
+    },
     async asignarResponsable(id, usrenc, usuario) {
       await this._query(
         "UPDATE CLS.TINCIDENCIAH SET USRENC = ?, USUARIOMOD = ?, FECHAMOD = TO_CHAR(CURRENT DATE, 'YYYYMMDD') WHERE ID = ?",

@@ -17,7 +17,7 @@
             <div class="text-caption text-grey-7">Listado y búsqueda de incidencias</div>
           </div>
           <q-space />
-          <q-btn
+<q-btn
             v-if="selected.length > 0"
             label="Asignar"
             color="primary"
@@ -30,12 +30,14 @@
           />
           <q-btn
             v-if="selected.length > 0"
-            label="Asignar"
-            color="primary"
-            icon="mdi-account-edit"
+            label="Anular"
+            color="negative"
             unelevated
+            icon="mdi-cancel"
+            @click="anularSelected"
+            style="border-radius: 8px"
+            no-caps
             class="q-mr-sm"
-            @click="asignarSelected"
           />
           <q-btn
             v-if="incidencias.length > 0"
@@ -281,6 +283,33 @@
     </q-card>
   </q-dialog>
 
+  <!-- Anular dialog -->
+  <q-dialog v-model="showAnular" persistent>
+    <q-card style="min-width: 400px; border-radius: 14px">
+      <q-card-section class="bg-negative text-white q-py-sm" style="border-radius: 14px 14px 0 0; cursor: move" @mousedown.prevent="onHeaderMouseDown">
+        <div class="row items-center">
+          <q-icon name="mdi-cancel" size="sm" class="q-mr-sm" />
+          <span class="text-weight-bold">Anular Incidencia(s)</span>
+          <q-space />
+          <q-btn flat dense icon="mdi-close" v-close-popup />
+        </div>
+      </q-card-section>
+      <q-card-section class="q-pt-md">
+        <div class="text-body2 q-mb-md">¿Anular {{ selectedAnular.length }} incidencia(s)?</div>
+        <div>
+          <div class="text-caption text-grey-7 q-mb-xs">Motivo de anulación</div>
+          <q-input v-model="anularMotivo" outlined type="textarea" rows="2" dense hide-bottom placeholder="Opcional" />
+        </div>
+      </q-card-section>
+      <q-card-section class="bg-grey-2 q-py-sm" style="border-radius: 0 0 14px 14px">
+        <div class="row justify-end q-gutter-sm">
+          <q-btn label="Cancelar" flat v-close-popup style="border-radius: 8px" no-caps />
+          <q-btn label="Anular" color="negative" unelevated :loading="anulando" @click="executeAnular" style="border-radius: 8px" no-caps />
+        </div>
+      </q-card-section>
+    </q-card>
+  </q-dialog>
+
   <!-- Importar Excel dialog -->
   <q-dialog v-model="showImport" persistent>
     <q-card class="import-dialog">
@@ -385,6 +414,10 @@ const selected = ref([])
 const showAsignar = ref(false)
 const asignarUsuario = ref(null)
 const asignando = ref(false)
+const showAnular = ref(false)
+const anularMotivo = ref('')
+const anulando = ref(false)
+const selectedAnular = ref([])
 
 const totalPaginas = computed(() => Math.ceil(total.value / POR_PAGINA))
 
@@ -506,6 +539,17 @@ function asignarSelected() {
     return
   }
   showAsignar.value = true
+}
+
+function anularSelected() {
+  const elegibles = incidencias.value.filter(i => selected.value.includes(i.ID) && (i.ESTADOINCD === '22' || i.ESTADOINCD === '34'))
+  if (elegibles.length === 0) {
+    $q.notify({ type: 'warning', message: 'Solo se puede anular incidencias Pendiente o En Proceso' })
+    return
+  }
+  selectedAnular.value = elegibles.map(i => i.ID)
+  anularMotivo.value = ''
+  showAnular.value = true
 }
 
 // ── Importar Excel ──────────────────────────────────────────────────
@@ -752,6 +796,24 @@ async function executeAsignar() {
     $q.notify({ type: 'negative', message: 'Error al asignar responsable' })
   } finally {
     asignando.value = false
+  }
+}
+
+async function executeAnular() {
+  anulando.value = true
+  try {
+    for (const id of selectedAnular.value) {
+      await store.anularIncidencia(id, auth.usuario, anularMotivo.value)
+    }
+    $q.notify({ type: 'positive', message: `${selectedAnular.value.length} incidencia(s) anulada(s)` })
+    selected.value = []
+    showAnular.value = false
+    anularMotivo.value = ''
+    await cargarPagina(paginaActual.value)
+  } catch (err) {
+    $q.notify({ type: 'negative', message: 'Error al anular incidencias' })
+  } finally {
+    anulando.value = false
   }
 }
 </script>
