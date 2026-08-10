@@ -688,7 +688,7 @@ async function exportar() {
       { header: 'COMENTARIO', key: 'COMENTARIO' },
       { header: 'TIPO INCIDENCIA REAL', key: 'TIPO INCIDENCIA REAL' },
       { header: 'CÓDIGO', key: 'CÓDIGO' },
-      { header: 'PRODUCTO', key: 'PRODUCTO' },
+      { header: 'FECHA DE CIERRE', key: 'FECHA DE CIERRE' },
       { header: 'MARCA', key: 'MARCA' },
       { header: 'ESTADO ATC', key: 'ESTADO ATC' },
       { header: 'RESPONSABLE ATC', key: 'RESPONSABLE ATC' },
@@ -702,7 +702,7 @@ async function exportar() {
     ws.columns = columns.map(c => ({
       header: c.header,
       key: c.key,
-      width: c.key === 'CLIENTE' ? 40 : c.key === 'COMENTARIO' ? 50 : c.key === 'TIPO INCIDENCIA REAL' ? 40 : c.key === 'SEGUIMIENTO ATC' ? 30 : c.key === 'N° INCIDENCIA' ? 16 : c.key === 'MES' ? 12 : c.key === 'FECHA INGRESO INCID SISTEMA' ? 20 : c.key === 'CD CLIENTE' ? 12 : c.key === 'AREA' ? 10 : c.key === 'TIPO DE INCIDENCIA' ? 22 : c.key === 'PEDIDO' ? 10 : c.key === 'CÓDIGO' ? 14 : c.key === 'PRODUCTO' ? 35 : c.key === 'MARCA' ? 20 : 16
+      width: c.key === 'CLIENTE' ? 40 : c.key === 'COMENTARIO' ? 50 : c.key === 'TIPO INCIDENCIA REAL' ? 40 : c.key === 'SEGUIMIENTO ATC' ? 30 : c.key === 'N° INCIDENCIA' ? 16 : c.key === 'MES' ? 12 : c.key === 'FECHA INGRESO INCID SISTEMA' ? 20 : c.key === 'CD CLIENTE' ? 12 : c.key === 'AREA' ? 10 : c.key === 'TIPO DE INCIDENCIA' ? 22 : c.key === 'PEDIDO' ? 10 : c.key === 'CÓDIGO' ? 14 : c.key === 'FECHA DE CIERRE' ? 20 : c.key === 'MARCA' ? 20 : 16
     }))
 
     const headerRow = ws.getRow(1)
@@ -738,7 +738,7 @@ async function exportar() {
         'COMENTARIO': r.COMENTARIO || '',
         'TIPO INCIDENCIA REAL': r.DESCTIPOCIERRE || '',
         'CÓDIGO': '',
-        'PRODUCTO': '',
+        'FECHA DE CIERRE': r.FECHCIERRE ? `${String(r.FECHCIERRE).substring(6,8)}/${String(r.FECHCIERRE).substring(4,6)}/${String(r.FECHCIERRE).substring(0,4)}` : '',
         'MARCA': '',
         'ESTADO ATC': labels[r.ESTADOINCD] || r.ESTADOINCD,
         'RESPONSABLE ATC': r.USRENC || '',
