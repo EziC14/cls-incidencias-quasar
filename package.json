@@ -6,6 +6,7 @@
   "author": "La Sirena",
   "private": true,
   "scripts": {
+    "test": "node --test tests/*.test.cjs",
     "dev": "quasar dev -m electron",
     "dev:spa": "quasar dev",
     "build": "quasar build -m electron",

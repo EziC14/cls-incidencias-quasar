@@ -113,6 +113,7 @@ const navItems = computed(() => {
   const items = [
     { icon: 'mdi-format-list-bulleted', label: 'Ver Incidencias', to: '/inc-corp/listar' },
     { icon: 'mdi-plus-circle-outline', label: 'Registrar ATC', to: '/inc-corp/registrar' },
+    { icon: 'mdi-package-variant', label: 'Registro ATC ODOO', to: '/inc-odoo/registrar' },
     { icon: 'mdi-truck-outline', label: 'Registrar LGST', to: '/inc-log/registrar' },
   ]
   if (auth.isAdmin) {

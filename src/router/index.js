@@ -16,6 +16,7 @@ const routes = [
     children: [
       { path: '', redirect: '/inc-corp/listar' },
       { path: 'inc-corp/registrar', name: 'IncCorpRegister', component: () => import('pages/IncCorp/IncCorpRegister.vue') },
+      { path: 'inc-odoo/registrar', name: 'IncOdooRegister', component: () => import('pages/IncCorp/IncOdooRegister.vue') },
       { path: 'inc-corp/listar', name: 'IncCorpList', component: () => import('pages/IncCorp/IncCorpList.vue') },
       { path: 'inc-corp/detalle/:id', name: 'IncCorpDetail', component: () => import('pages/IncCorp/IncCorpDetail.vue') },
       { path: 'inc-corp/resuelto/:id', name: 'IncResuelto', component: () => import('pages/IncCorp/IncResuelto.vue') },

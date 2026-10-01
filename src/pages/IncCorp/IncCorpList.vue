@@ -70,6 +70,10 @@
             </div>
           </q-card-section>
           <q-card-section class="q-pt-md">
+            <div class="row q-col-gutter-sm q-mb-md">
+              <q-select v-model="filtros.origin" :options="['SPEED','ODOO']" label="Origen (todos)" clearable outlined dense class="col-4" @update:model-value="buscar" />
+              <q-input v-model="filtros.pick" label="PICK Odoo, ej. 03/PICK/00005" clearable outlined dense class="col-8" @keyup.enter="buscar" />
+            </div>
             <div class="row q-col-gutter-sm items-end">
               <q-input
                 v-model="filtros.nroIncd"
@@ -191,6 +195,7 @@
                     <span class="text-weight-bold" style="font-size: 1rem; color: #37474f">
                       INCD-{{ String(inc.ID).padStart(5, '0') }}
                     </span>
+                    <q-badge :color="inc.ORIGIN === 'ODOO' ? 'purple' : 'blue-grey'" class="q-ml-sm">{{ inc.ORIGIN || 'SPEED' }}</q-badge>
                     <q-space />
                     <q-badge rounded :color="getEstadoColor(inc.ESTADOINCD)" class="q-px-sm q-py-xs text-weight-medium">
                       {{ getEstadoLabel(inc.ESTADOINCD) }}
@@ -200,12 +205,13 @@
                     <span class="text-weight-bold" style="color: #EF6C00">{{ inc.CLINOM || 'Sin cliente' }}</span>
                   </div>
                   <div class="text-caption text-grey-6 q-mt-xs">
-                    Pedido {{ inc.PHPVTA }}-{{ inc.PHNUME }}
+                    <template v-if="inc.ORIGIN === 'ODOO'">{{ inc.PICK_NAME }}</template>
+                    <template v-else>Pedido {{ inc.PHPVTA }}-{{ inc.PHNUME }}</template>
                     <q-icon name="mdi-circle-small" size="14px" />
                     {{ inc.DESCTIPO || inc.TIPINCD }}
                     <template v-if="inc.MONTDEV">
                       <q-icon name="mdi-circle-small" size="14px" />
-                      S/ {{ Number(inc.MONTDEV).toLocaleString('es-PE', { minimumFractionDigits: 2 }) }}
+                      {{ String(inc.MONEDA).trim() === '1' ? 'USD' : 'S/' }} {{ Number(inc.MONTDEV).toLocaleString('es-PE', { minimumFractionDigits: 2 }) }}
                     </template>
                   </div>
                   <div class="row items-center q-mt-sm q-gutter-x-md">
@@ -452,6 +458,7 @@ const estados = [
 ]
 
 const tieneFiltros = computed(() =>
+  filtros.value.origin || filtros.value.pick ||
   filtros.value.nroIncd || filtros.value.codVend || filtros.value.codCli ||
   filtros.value.tipoInc || filtros.value.usuario || filtros.value.usuarioCierre || filtros.value.responsable ||
   filtros.value.pedidoSerie || filtros.value.pedidoNro ||
@@ -671,6 +678,8 @@ async function exportar() {
     const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SETIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']
 
     const columns = [
+      { header: 'ORIGEN', key: 'ORIGEN' },
+      { header: 'PICK ODOO', key: 'PICK ODOO' },
       { header: 'N°', key: 'N°' },
       { header: 'N° INCIDENCIA', key: 'N° INCIDENCIA' },
       { header: 'MES', key: 'MES' },
@@ -721,6 +730,8 @@ async function exportar() {
 
     data.forEach((r, i) => {
       const rowData = {
+        'ORIGEN': r.ORIGIN || 'SPEED',
+        'PICK ODOO': r.PICK_NAME || '',
         'N°': i + 1,
         'N° INCIDENCIA': `INCD-${String(r.ID).padStart(5, '0')}`,
         'MES': meses[Number(String(r.FECHAINCID).substring(4, 6)) - 1] || '',

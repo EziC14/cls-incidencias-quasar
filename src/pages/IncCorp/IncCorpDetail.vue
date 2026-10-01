@@ -1,92 +1,67 @@
 <template>
-  <div class="q-pa-lg" style="max-width: 1400px; margin: 0 auto; position: relative; min-height: calc(100vh - 120px)">
+  <div class="q-pa-lg incident-detail">
     <q-inner-loading :showing="loading" color="primary" size="48px" label="Cargando..." label-class="text-primary q-mt-sm" />
-    <div class="row items-center q-mb-sm">
+    <div class="detail-heading row items-center q-mb-md">
       <q-btn flat round icon="mdi-arrow-left" @click="$router.back()" class="q-mr-xs" dense />
       <div>
-        <div class="text-h6 text-weight-bold">INCD-{{ String(incidencia?.ID || id).padStart(4, '0') }}</div>
-        <div class="text-caption text-grey-7">Detalle de Incidencia Corporativa</div>
+        <div class="detail-title">INCD-{{ String(incidencia?.ID || id).padStart(4, '0') }}</div>
+        <div class="text-caption text-grey-7">Detalle de la incidencia · Atención al cliente</div>
+        <q-badge class="origin-badge q-mt-xs">{{ incidencia?.ORIGIN || 'SPEED' }}</q-badge>
       </div>
       <q-space />
-      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar" color="accent" icon="mdi-play-circle" @click="iniciarAtencion" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
+      <div v-if="incidencia" class="detail-actions">
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar" class="action-primary" icon="mdi-play-circle" @click="iniciarAtencion" unelevated style="height: 36px; border-radius: 8px" no-caps />
       <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Volver a Pendiente" color="orange" icon="mdi-undo" unelevated @click="reabrirIncidencia" class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar" color="primary" icon="mdi-check-circle" @click="openCierre" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar incidencia" color="secondary" icon="mdi-check-circle" @click="openCierre" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
       <q-btn v-if="incidencia?.ESTADOINCD !== '22' && incidencia?.ESTADOINCD !== '34'" label="Ver Cierre" color="secondary" icon="mdi-check-circle" @click="openCierreInfo" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
       <q-btn label="Más Info" color="grey-8" icon="mdi-information-outline" @click="openInfo" flat class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
       <q-btn v-if="auth.isAdmin" label="Historial" color="secondary" icon="mdi-history" @click="openHistorial" flat style="height: 36px; border-radius: 8px" no-caps />
+      </div>
     </div>
 
-    <div v-if="incidencia" class="row q-col-gutter-sm">
-      <div class="col-12 col-md-7">
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="bg-primary text-white q-py-sm">
-            <div class="row items-center">
-              <q-icon name="mdi-information" size="sm" class="q-mr-sm" />
-              <span class="text-weight-bold">Información General</span>
-              <q-space />
-              <q-badge :color="estadoColor" class="text-weight-medium q-px-sm q-py-xs">{{ getEstadoLabel(incidencia.ESTADOINCD) }}</q-badge>
-            </div>
-          </q-card-section>
-          <q-card-section class="q-pt-sm q-pb-md">
-            <div class="row q-col-gutter-sm">
-              <div class="col-12 col-sm-6 col-md-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Tipo Incidencia</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.DESCTIPO || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-6 col-md-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Fecha Incidencia</div>
-                <div class="text-body2 text-weight-medium">{{ fmtFecha(incidencia.FECHAINCID) }}</div>
-              </div>
-              <div class="col-12 col-sm-6 col-md-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Usuario Crea</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.USUARIOCREA || '—' }}</div>
-              </div>
-            </div>
-          </q-card-section>
-        </q-card>
-
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="bg-primary text-white q-py-sm">
-            <div class="row items-center">
-              <q-icon name="mdi-account-group" size="sm" class="q-mr-sm" />
-              <span class="text-weight-bold">Cliente / Vendedor</span>
-            </div>
-          </q-card-section>
-          <q-card-section class="q-pt-sm q-pb-md">
-            <div class="row q-col-gutter-sm">
-              <div class="col-12 col-sm-6">
-                <div class="text-caption text-grey-7 q-mb-xs">Cód. Cliente</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.CODCLI || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-6">
-                <div class="text-caption text-grey-7 q-mb-xs">Cliente</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.CLINOM || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Vendedor</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.CODVEND || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Nom. Vendedor</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.AGENOM || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Canal</div>
-                <div class="text-body2 text-weight-medium">{{ incidencia.CANAL || '—' }}</div>
-              </div>
-              <div class="col-12 col-sm-4">
-                <div class="text-caption text-grey-7 q-mb-xs">Responsable</div>
-                <div class="text-body2 text-weight-medium row items-center">
-                  <span>{{ incidencia.USRENC || '—' }}</span>
-                  <q-btn flat dense round icon="mdi-pencil" size="xs" color="grey-6" class="q-ml-xs" @click="editarResponsable = true" v-if="auth.isAdmin && (incidencia.ESTADOINCD === '22' || incidencia.ESTADOINCD === '34')" />
-                </div>
-              </div>
-            </div>
-          </q-card-section>
+    <section v-if="incidencia" class="overview">
+      <div class="overview-general">
+        <div class="overview-heading">Información general <q-badge :color="estadoColor">{{ getEstadoLabel(incidencia.ESTADOINCD) }}</q-badge></div>
+        <div class="overview-fields">
+          <div class="wide-field"><span>Cliente</span><strong>{{ incidencia.CLINOM || '—' }}</strong><small>{{ incidencia.CODCLI }}</small></div>
+          <div><span>Tipo de incidencia</span><strong>{{ incidencia.DESCTIPO || '—' }}</strong></div>
+          <div><span>Fecha</span><strong>{{ fmtFecha(incidencia.FECHAINCID) }}</strong></div>
+          <div><span>Responsable</span><strong>{{ incidencia.USRENC || '—' }} <q-btn v-if="auth.isAdmin && ['22','34'].includes(incidencia.ESTADOINCD)" flat round dense size="xs" icon="mdi-pencil" aria-label="Cambiar responsable" @click="editarResponsable=true" /></strong></div>
+          <div class="wide-field"><span>Vendedor</span><strong>{{ incidencia.AGENOM || '—' }} <small>· {{ incidencia.CODVEND }}</small></strong></div>
+          <div><span>Creado por</span><strong>{{ incidencia.USUARIOCREA || '—' }}</strong></div>
+          <div v-if="incidencia.ORIGIN !== 'ODOO'"><span>Canal</span><strong>{{ incidencia.CANAL || '—' }}</strong></div>
+        </div>
+      </div>
+      <div class="overview-contact">
+        <div class="overview-heading"><q-icon name="mdi-account-outline" /> Contacto de la incidencia</div>
+        <div class="contact-grid">
+          <div><span>Nombre</span><strong>{{ incidencia.NOMCONTACTO || '—' }}</strong></div>
+          <div><span>Teléfono</span><strong>{{ incidencia.NUMTLFO || '—' }}</strong></div>
+          <div><span>Correo</span><strong>{{ incidencia.EMAILCONT || '—' }}</strong></div>
+          <div><span>Dirección</span><strong>{{ incidencia.DIRECCONT || '—' }}</strong></div>
+        </div>
+      </div>
+      <div class="overview-reason"><span>Motivo</span><div>{{ incidencia.COMENTARIO || 'Sin motivo registrado.' }}</div></div>
+    </section>
+    <div v-if="incidencia" class="detail-body">
+      <div class="detail-main">
+        <div class="detail-main-content">
+        <q-banner v-if="documentWarning" class="bg-orange-1">{{ documentWarning }}</q-banner>
+        <OdooDocuments v-if="incidencia.ODOO" :snapshot="incidencia.ODOO" :incident-id="id" />
+        <q-card v-if="incidencia.ODOO" flat bordered class="evidence-card">
+          <q-card-section class="detail-section-title row items-center"><q-icon name="mdi-paperclip" class="q-mr-sm" /> Evidencias <q-badge class="count-badge q-ml-sm">{{ incidencia.EVIDENCE?.length || 0 }}</q-badge></q-card-section>
+          <q-list v-if="incidencia.EVIDENCE?.length" separator dense>
+            <q-item v-for="file in incidencia.EVIDENCE" :key="file.ID">
+              <q-item-section avatar><q-icon :name="file.MIME_TYPE === 'application/pdf' ? 'mdi-file-pdf-box' : file.MIME_TYPE === 'video/mp4' ? 'mdi-file-video-outline' : 'mdi-file-image-outline'" color="secondary" /></q-item-section>
+              <q-item-section><q-item-label>{{ file.FILE_NAME }}</q-item-label><q-item-label caption>{{ formatFileSize(file.FILE_SIZE) }}</q-item-label></q-item-section>
+              <q-item-section side><q-btn flat round dense icon="mdi-download" color="secondary" :loading="downloadingEvidence===file.ID" :aria-label="`Descargar ${file.FILE_NAME}`" @click="downloadEvidence(file)" /></q-item-section>
+            </q-item>
+          </q-list>
+          <q-card-section v-else class="text-caption text-grey-7">Esta incidencia no tiene evidencias adjuntas.</q-card-section>
         </q-card>
 
         <q-card flat bordered class="q-mb-md" v-if="incidencia.PHPVTA">
-          <q-card-section class="bg-primary text-white q-py-sm">
+          <q-card-section class="detail-section-title">
             <div class="row items-center">
               <q-icon name="mdi-truck-delivery" size="sm" class="q-mr-sm" />
               <span class="text-weight-bold">Pedido / Guía / Factura</span>
@@ -135,18 +110,18 @@
               </div>
               <div class="col-6 col-sm-3">
                 <div class="text-caption text-grey-7 q-mb-xs">Monto Dev.</div>
-                <div class="text-body2 text-weight-medium">S/ {{ Number(incidencia.MONTDEV || 0).toLocaleString('es-PE', { minimumFractionDigits: 2 }) }}</div>
+                <div class="text-body2 text-weight-medium">{{ currency }} {{ fmtMoney(incidencia.MONTDEV) }}</div>
               </div>
               <div class="col-6 col-sm-3">
                 <div class="text-caption text-grey-7 q-mb-xs">Monto OC</div>
-                <div class="text-body2 text-weight-medium">S/ {{ fmtMoney(incidencia.PHNVVA || incidencia.PHEVVA) }}</div>
+                <div class="text-body2 text-weight-medium">{{ currency }} {{ fmtMoney(incidencia.PHNVVA || incidencia.PHEVVA) }}</div>
               </div>
             </div>
           </q-card-section>
         </q-card>
 
         <q-card flat bordered class="q-mb-md" v-if="incidencia.VALE">
-          <q-card-section class="bg-primary text-white q-py-sm">
+          <q-card-section class="detail-section-title">
             <div class="row items-center">
               <q-icon name="mdi-receipt" size="sm" class="q-mr-sm" />
               <span class="text-weight-bold">Vale</span>
@@ -185,61 +160,31 @@
 
       </div>
 
-      <div class="col-12 col-md-5">
-        <q-card flat bordered style="height: calc(100vh - 180px); display: flex; flex-direction: column">
-          <q-card-section class="bg-primary text-white q-py-sm">
-            <div class="row items-center">
-              <q-icon name="mdi-package-variant" size="sm" class="q-mr-sm" />
-              <span class="text-weight-bold">Productos ({{ detalles.length }})</span>
-            </div>
-          </q-card-section>
-          <q-scroll-area style="flex: 1">
-            <q-list dense padding>
-              <template v-for="(det, i) in detalles" :key="det.ITEMINCD">
-                <q-item class="q-my-xs" :class="i % 2 === 0 ? 'bg-grey-1' : ''">
-                  <q-item-section side>
-                    <q-badge rounded color="primary" class="q-px-sm">{{ det.ITEMINCD }}</q-badge>
-                  </q-item-section>
-                  <q-item-section>
-                    <q-item-label class="text-weight-medium">{{ det.CODPROD }}</q-item-label>
-                    <q-item-label>
-                      <div class="text-caption text-grey-8">{{ det.ARTDES || '—' }}</div>
-                    </q-item-label>
-                    <q-item-label caption>
-                      ABC: {{ det.ARTABC }} · Marca: {{ det.ARTMAR }} · Medida: {{ det.ARTMED }}
-                    </q-item-label>
-                    <q-item-label caption v-if="det.VALE && det.VALE !== '0' && det.VALE !== '1'" class="text-primary">
-                      RQ: {{ det.VALE }} · Cant: {{ det.CANTVALE }}
-                    </q-item-label>
-                  </q-item-section>
-                  <q-item-section side>
-                    <div class="text-right">
-                      <div v-if="det.VALE && det.VALE !== '0' && det.VALE !== '1'" class="q-mb-xs">
-                        <q-badge color="primary" rounded>REQ</q-badge>
-                      </div>
-                      <div v-else class="q-mb-xs">
-                        <q-badge color="positive" rounded>STOCK</q-badge>
-                      </div>
-                      <div class="text-weight-bold text-primary">{{ fmtMoney(det.PRECPROD) }}</div>
-                      <div class="text-caption text-grey-7">x {{ det.CANTDEV }}</div>
-                    </div>
-                  </q-item-section>
-                </q-item>
-                <q-separator v-if="i < detalles.length - 1" inset="item" />
-              </template>
-              <div v-if="detalles.length === 0" class="text-center text-grey-5 q-py-xl">
-                <q-icon name="mdi-package-variant-closed" size="48px" />
-                <div class="q-mt-sm">Sin productos</div>
+      </div>
+      <div class="detail-sidebar">
+        <q-card flat bordered class="products-card">
+          <q-card-section class="detail-section-title row items-center"><q-icon name="mdi-package-variant" class="q-mr-sm" /> Productos afectados <q-badge class="count-badge q-ml-sm">{{ detalles.length }}</q-badge></q-card-section>
+          <q-card-section class="detail-total"><div><div class="text-weight-medium">Monto afectado</div><div class="text-caption text-grey-7">{{ detalles.length }} producto{{ detalles.length === 1 ? '' : 's' }}</div></div><strong>{{ currency }} {{ fmtMoney(incidencia.MONTDEV) }}</strong></q-card-section>
+          <div class="detail-products" tabindex="0" aria-label="Productos de la incidencia">
+            <div v-for="det in detalles" :key="det.ITEMINCD" class="detail-product">
+              <span class="product-index">{{ det.ITEMINCD }}</span>
+              <div class="product-description">
+                <div class="product-code">{{ det.CODPROD }}</div>
+                <div class="product-name">{{ det.ARTDES || '—' }}<q-tooltip max-width="400px">{{ det.ARTDES }}</q-tooltip></div>
+                <div class="product-meta">{{ det.ARTMAR || 'Sin marca' }} · {{ det.ARTMED }}</div>
+                <div class="product-meta">{{ incidencia.ORIGIN === 'ODOO' ? 'Categoría' : 'ABC' }}: {{ det.ARTABC || '—' }}</div>
+                <div v-if="det.ODOO" class="product-meta">Stock: {{ det.ODOO.stock }} · Compra: {{ det.ODOO.purchased }}
+                  <q-btn v-if="det.ODOO.purchases?.length || det.ODOO.untraced" flat round dense size="xs" icon="mdi-information-outline" :aria-label="`Abastecimiento de ${det.CODPROD}`"><q-menu max-width="360px"><div class="q-pa-md"><OdooSupply :line="det.ODOO" /></div></q-menu></q-btn>
+                </div>
+                <div v-else-if="det.VALE && det.VALE !== '0' && det.VALE !== '1'" class="product-meta">RQ: {{ det.VALE }} · Cantidad: {{ det.CANTVALE }}</div>
+                <div v-else class="product-meta">Abastecido desde stock</div>
               </div>
-            </q-list>
-          </q-scroll-area>
-          <q-card-section class="bg-grey-2 q-py-sm">
-            <div class="row items-center justify-between">
-              <span class="text-caption text-weight-medium">Total Productos</span>
-              <span class="text-weight-bold text-primary text-h6">{{ detalles.length }}</span>
+              <div class="product-amount"><span class="quantity-badge">{{ det.CANTDEV }} <span>{{ det.ARTMED }}</span></span><div>{{ currency }} {{ fmtMoney(det.PRECPROD) }}</div><div class="product-meta">por unidad</div></div>
             </div>
-          </q-card-section>
+            <div v-if="!detalles.length" class="empty-products"><q-icon name="mdi-package-variant-closed" size="28px" /><div>Sin productos registrados</div></div>
+          </div>
         </q-card>
+
       </div>
     </div>
 
@@ -255,7 +200,7 @@
 
     <q-dialog v-model="editarResponsable" persistent>
       <q-card style="min-width: 380px; border-radius: 14px">
-        <q-card-section class="bg-primary text-white q-py-sm" style="border-radius: 14px 14px 0 0; cursor: move" @mousedown.prevent="onHeaderMouseDown">
+        <q-card-section class="detail-section-title" style="border-radius: 14px 14px 0 0; cursor: move" @mousedown.prevent="onHeaderMouseDown">
           <div class="row items-center">
             <q-icon name="mdi-account-edit" size="sm" class="q-mr-sm" />
             <span class="text-weight-bold">Cambiar Responsable</span>
@@ -282,6 +227,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useIncidentStore } from 'stores/incident'
 import { useAuthStore } from 'stores/auth'
+import { useOdooStore } from 'stores/odoo'
 import { useQuasar } from 'quasar'
 import { fmtFecha, fmtMoney } from 'src/helpers/format'
 import { useDraggable } from 'src/composables/useDraggable'
@@ -289,9 +235,12 @@ import CierreDialog from './CierreDialog.vue'
 import InfoDialog from './InfoDialog.vue'
 import HistorialDialog from './HistorialDialog.vue'
 import CierreInfoDialog from './CierreInfoDialog.vue'
+import OdooDocuments from 'src/components/OdooDocuments.vue'
+import OdooSupply from 'src/components/OdooSupply.vue'
 
 const $q = useQuasar()
 const auth = useAuthStore()
+const odoo = useOdooStore()
 const { onHeaderMouseDown } = useDraggable()
 
 const route = useRoute()
@@ -299,13 +248,28 @@ const store = useIncidentStore()
 const id = route.params.id
 const incidencia = ref(null)
 const detalles = ref([])
+const currency = computed(() => incidencia.value?.ODOO?.currency || (Number(incidencia.value?.MONEDA) === 1 ? 'USD' : 'PEN'))
 const loading = ref(true)
+const documentWarning = ref('')
 const cierreDialog = ref(false)
 const infoDialog = ref(false)
 const historialDialog = ref(false)
 const cierreInfoDialog = ref(false)
 const editarResponsable = ref(false)
 const nuevoResponsable = ref('')
+const downloadingEvidence = ref(null)
+
+function formatFileSize(value) {
+  const bytes=Number(value || 0)
+  return bytes >= 1024*1024 ? `${(bytes/1024/1024).toFixed(1)} MB` : `${Math.max(1,Math.round(bytes/1024))} KB`
+}
+
+async function downloadEvidence(file) {
+  downloadingEvidence.value=file.ID
+  try { await odoo.downloadEvidence({id:Number(id),evidenceId:Number(file.ID)}) }
+  catch(err) { $q.notify({type:'negative',message:err.message || 'No se pudo descargar la evidencia.'}) }
+  finally { downloadingEvidence.value=null }
+}
 
 const fmtFactura = computed(() => {
   if (!incidencia.value) return ''
@@ -336,6 +300,7 @@ onMounted(async () => {
       return
     }
     incidencia.value = data.header
+    documentWarning.value = data.warning || ''
     detalles.value = data.details || []
   } catch (err) {
     $q.notify({ type: 'negative', message: 'Error al cargar detalle: ' + (err.message || err), timeout: 10000 })
@@ -362,6 +327,7 @@ function openCierreInfo() {
 
 function onCierreSaved() {
   cierreDialog.value = false
+  incidencia.value.ESTADOINCD = '21'
   $q.notify({ type: 'positive', message: 'Incidencia cerrada correctamente' })
 }
 
@@ -397,3 +363,61 @@ async function guardarResponsable() {
   }
 }
 </script>
+
+<style scoped>
+.incident-detail { max-width:1400px; margin:auto; position:relative; height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; color:#2c382e; }
+.detail-heading { flex-shrink:0; gap:12px; flex-wrap:wrap; }
+.detail-body { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:16px; flex:1; min-height:0; overflow:hidden; }
+.detail-main { min-height:0; align-self:start; overflow:visible; }
+.panel-heading { flex-shrink:0; display:flex; align-items:center; gap:8px; min-height:48px; padding:12px 16px; background:#f5f7f2; border-bottom:1px solid #e4e9df; color:#3d4d34; font-size:13px; font-weight:600; }
+.panel-heading .q-icon { font-size:18px; color:#768664; }
+.detail-main-content { min-height:0; overflow:visible; }
+.incident-detail .detail-main-content :deep(.q-card) { margin-bottom:0; }
+.detail-main-content .incident-reason { max-height:none; overflow:visible; padding-top:8px; font-size:13px; }
+.detail-main-content .contact-details { padding-top:8px; }
+.products-card > .detail-section-title { min-height:48px; }
+.detail-sidebar { display:flex; flex-direction:column; min-height:0; gap:14px; overflow:hidden; }
+.products-card { flex:1; min-height:180px; display:flex; flex-direction:column; }
+.products-card > .detail-section-title, .products-card > .detail-total { flex-shrink:0; }
+.overview { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); flex-shrink:0; border:1px solid #e1e6df; border-radius:10px; background:#fff; margin-bottom:16px; overflow:hidden; }
+.overview-general, .overview-contact { padding:12px 16px; }
+.overview-contact { border-left:1px solid #e8ece3; background:#fafbf8; }
+.overview-heading { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:700; margin-bottom:10px; color:#506342; }
+.overview-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px 16px; }
+.overview-fields .wide-field { grid-column:span 2; }
+.contact-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; }
+.overview span:not(.q-icon), .overview-reason > span { display:block; color:#808a78; font-size:10px; margin-bottom:2px; }
+.overview strong { display:block; font-size:12px; font-weight:500; line-height:1.4; overflow-wrap:anywhere; }
+.overview small { font-size:10px; color:#86907f; }
+.overview-reason { grid-column:1/-1; display:flex; align-items:baseline; gap:12px; background:#f5f7f0; border-top:1px solid #e6ebdf; padding:9px 16px; font-size:12px; }
+.overview-reason > div { white-space:pre-wrap; max-height:48px; overflow:auto; overflow-wrap:anywhere; flex:1; }
+.detail-main-content :deep(.documents-heading) { min-height:48px; padding:10px 14px; }
+.detail-main-content :deep(.q-col-gutter-md) { margin-top:-10px; }
+.detail-main-content :deep(.q-col-gutter-md > div) { padding-top:10px; }
+.detail-main-content :deep(.q-card__section) { font-size:12px; }
+.detail-main-content :deep(.text-caption) { font-size:10px; line-height:1.4; }
+.detail-title { font-size:22px; font-weight:700; letter-spacing:-.5px; }
+.origin-badge, .count-badge { background:#eaf0df; color:#526a39; }
+.detail-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.action-primary { background:#526e36; color:white; }
+.incident-detail :deep(.q-card) { border-color:#e1e6df; border-radius:12px; overflow:hidden; box-shadow:0 2px 5px #24332904; }
+.detail-section-title { padding:12px 16px; background:#f5f7f2; color:#3d4d34; border-bottom:1px solid #e4e9df; font-size:13px; font-weight:600; }
+.detail-section-title .q-icon { color:#768664; font-size:18px; }
+.incident-detail :deep(.text-body2) { overflow-wrap:anywhere; }
+.incident-reason { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.7; max-height:220px; overflow-y:auto; }
+.detail-products { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.detail-product { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:10px; padding:14px 12px; border-bottom:1px solid #edf0e8; }
+.product-index { font-size:11px; color:#8a9482; }
+.product-code { color:#738466; font-size:11px; font-weight:600; }
+.product-name { font-size:12px; font-weight:600; line-height:1.5; margin:3px 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.product-meta { color:#798472; font-size:11px; line-height:1.7; }
+.product-amount { text-align:right; font-size:12px; padding-top:3px; font-variant-numeric:tabular-nums; }
+.quantity-badge { display:block; color:#506a36; background:#f1f5e9; border-radius:6px; padding:4px 8px; font-weight:700; margin-bottom:6px; }
+.quantity-badge span { font-size:10px; font-weight:400; }
+.detail-total { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#f2f5ec; border-bottom:1px solid #e1e7d8; padding:14px 16px; }
+.detail-total strong { color:#40592a; font-size:22px; white-space:nowrap; }
+.contact-details { font-size:13px; overflow-wrap:anywhere; }
+.empty-products { padding:40px 20px; text-align:center; color:#8a9582; line-height:2; }
+@media(max-width:900px) { .incident-detail { overflow-y:auto; } .overview { grid-template-columns:1fr; } .overview-contact { border-left:0; border-top:1px solid #e8ece3; } .overview-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .detail-body { flex:none; } .detail-body { display:block; overflow-y:auto; } .detail-main { overflow:hidden; } .detail-main-content { overflow:visible; } .detail-sidebar { overflow:visible; margin-top:16px; } .products-card { flex:none; height:360px; } }
+@media(max-width:599px) { .incident-detail { padding:16px; } .detail-actions { width:100%; } .detail-total { flex-wrap:wrap; } .detail-product { grid-template-columns:minmax(0,1fr) auto; } .product-index { display:none; } }
+</style>

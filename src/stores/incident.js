@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
+import { useOdooStore } from './odoo'
 
 export const useIncidentStore = defineStore('incident', {
   state: () => ({
@@ -11,6 +12,11 @@ export const useIncidentStore = defineStore('incident', {
     currentDetails: []
   }),
   actions: {
+    async _odooReady() {
+      const odoo = useOdooStore()
+      if (!odoo.status) await odoo.loadStatus()
+      return odoo.status.ready
+    },
     async _query(sql, params) {
       const auth = useAuthStore()
       return await window.electronAPI.dbQuery(sql, params || [], auth.usuario, auth.clave)
@@ -113,18 +119,24 @@ export const useIncidentStore = defineStore('incident', {
 
     // ── PAGINADO ──────────────────────────────────────────────────────────
     async contarIncidencias(filtros) {
+      const ready = await this._odooReady()
       let sql = "SELECT COUNT(*) AS TOTAL FROM (SELECT DISTINCT H.ID FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE 1=1"
+      if (ready) sql = this._joinOdoo(sql)
       const params = []
-      sql = this._aplicarFiltros(sql, params, filtros)
+      sql = this._aplicarFiltros(sql, params, filtros, ready)
       sql += ') T'
       const rows = await this._query(sql, params)
       return rows[0]?.TOTAL || 0
     },
 
     async listarIncidencias(filtros, pagina = 1, porPagina = 50) {
+      const ready = await this._odooReady()
       let sql = "SELECT DISTINCT H.*, TP.DESCTIPO, TP2.DESCTIPO AS DESCTIPOCIERRE, C.CLINOM, V.AGENOM FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN CLS.TINCIDTIPO TP2 ON H.TIPINCDREAL = TP2.IDTIPO LEFT JOIN SPEED400CS.TAGEN V ON H.CODVEND = V.AGECVE LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE 1=1"
+      if (ready) {
+        sql = this._joinOdoo(sql).replace('C.CLINOM, V.AGENOM FROM', 'COALESCE(O.CLIENT_NAME,C.CLINOM) AS CLINOM, COALESCE(O.SELLER_NAME,V.AGENOM) AS AGENOM, O.PICK_NAME, O.OC_NAME, O.CUSTOMER_RUC FROM')
+      }
       const params = []
-      sql = this._aplicarFiltros(sql, params, filtros)
+      sql = this._aplicarFiltros(sql, params, filtros, ready)
       sql += ' ORDER BY H.ID DESC'
 
       const offset = (pagina - 1) * porPagina
@@ -137,7 +149,22 @@ export const useIncidentStore = defineStore('incident', {
       return headers
     },
 
-    _aplicarFiltros(sql, params, filtros) {
+    _joinOdoo(sql) {
+      return sql.replace(' WHERE 1=1', ' LEFT JOIN CLS.TINCIDODOO O ON O.ID_INDH=H.ID AND H.ORIGIN=\'ODOO\' WHERE 1=1')
+        .replace('ON H.PHPVTA = P.PHPVTA', "ON H.ORIGIN='SPEED' AND H.PHPVTA = P.PHPVTA")
+        .replace('ON H.PHPVTA = D.PDPVTA', "ON H.ORIGIN='SPEED' AND H.PHPVTA = D.PDPVTA")
+        .replace('ON C.CLICVE = H.CODCLI', "ON H.ORIGIN='SPEED' AND C.CLICVE = H.CODCLI")
+        .replace('ON H.CODVEND = V.AGECVE', "ON H.ORIGIN='SPEED' AND H.CODVEND = V.AGECVE")
+    },
+    _aplicarFiltros(sql, params, filtros, ready = false) {
+      if (filtros.origin) {
+        if (ready) { sql += ' AND H.ORIGIN = ?'; params.push(filtros.origin) }
+        else if (filtros.origin === 'ODOO') sql += ' AND 1=0'
+      }
+      if (filtros.pick) {
+        if (ready) { sql += ' AND O.PICK_NAME LIKE ?'; params.push(`%${filtros.pick}%`) }
+        else sql += ' AND 1=0'
+      }
       if (filtros.nroIncd)    { sql += ' AND H.ID = ?';                params.push(filtros.nroIncd) }
       if (filtros.codVend)    { sql += ' AND H.CODVEND = ?';           params.push(filtros.codVend) }
       if (filtros.codCli)     { sql += ' AND H.CODCLI = ?';            params.push(filtros.codCli) }
@@ -149,15 +176,28 @@ export const useIncidentStore = defineStore('incident', {
       else if (filtros.responsable) { sql += ' AND H.USRENC = ?';            params.push(filtros.responsable) }
       if (filtros.pedidoSerie) { sql += ' AND H.PHPVTA = ?';           params.push(filtros.pedidoSerie) }
       if (filtros.pedidoNro)  { sql += ' AND H.PHNUME = ?';            params.push(filtros.pedidoNro) }
-      if (filtros.guia)       { sql += ' AND D.PDGUIA = ?';            params.push(filtros.guia) }
-      if (filtros.oc)         { sql += ' AND P.PHREF1 = ?';            params.push(filtros.oc) }
-      if (filtros.factura)    { sql += " AND (CAST(D.PDTDOC AS VARCHAR(10)) LIKE ? OR CAST(D.PDFABO AS VARCHAR(20)) LIKE ?)"; params.push(`%${filtros.factura}%`, `%${filtros.factura}%`) }
-      if (filtros.desde && filtros.hasta) { sql += ' AND H.FECHAINCID >= ? AND H.FECHAINCID <= ?'; params.push(filtros.desde, filtros.hasta) }
+      if (filtros.guia)       { sql += ready ? ' AND (CAST(D.PDGUIA AS VARCHAR(250)) = ? OR O.GUIDE_NO LIKE ?)' : ' AND D.PDGUIA = ?'; params.push(filtros.guia); if (ready) params.push(`%${filtros.guia}%`) }
+      if (filtros.oc)         { sql += ready ? ' AND (P.PHREF1 = ? OR O.OC_NAME = ?)' : ' AND P.PHREF1 = ?'; params.push(filtros.oc); if (ready) params.push(filtros.oc) }
+      if (filtros.factura)    { sql += " AND (CAST(D.PDTDOC AS VARCHAR(10)) LIKE ? OR CAST(D.PDFABO AS VARCHAR(20)) LIKE ?"; params.push(`%${filtros.factura}%`, `%${filtros.factura}%`); if (ready) { sql += ' OR O.INVOICE_NO LIKE ?'; params.push(`%${filtros.factura}%`) } sql += ')' }
+      if (filtros.desde) { sql += ' AND H.FECHAINCID >= ?'; params.push(filtros.desde) }
+      if (filtros.hasta) { sql += ' AND H.FECHAINCID <= ?'; params.push(filtros.hasta) }
       return sql
     },
     // ─────────────────────────────────────────────────────────────────────
 
     async visualizar(id) {
+      const headers = await this._query(`SELECT H.*,TP.DESCTIPO,TP2.DESCTIPO AS DESCTIPOCIERRE FROM CLS.TINCIDENCIAH H
+        LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD=TP.IDTIPO LEFT JOIN CLS.TINCIDTIPO TP2 ON H.TIPINCDREAL=TP2.IDTIPO WHERE H.ID=?`,[id])
+      if (headers[0]?.ORIGIN === 'ODOO') {
+        const { snapshot:s,warning,evidence=[] } = await useOdooStore().snapshot(Number(id))
+        if (!s) throw new Error('No se encuentra la información complementaria de Odoo.')
+        return {
+          header:{...headers[0],CLINOM:s.customer.name,AGENOM:s.seller.name,ODOO:s,EVIDENCE:evidence,PICK_NAME:s.pick.name,
+            PHREF1:s.oc.number,PHFEIN:s.oc.date,PHNVVA:s.oc.total,PDGUIA:s.guide.number,PDFECG:s.guide.date,PDFABO:s.invoice.number,PDFECF:s.invoice.date},
+          details:s.lines.map((l,i)=>({ITEMINCD:i+1,CODPROD:l.code,ARTDES:l.name,ARTABC:l.category,ARTMAR:l.brand,ARTMED:l.unit,PRECPROD:l.unitPrice,CANTDEV:l.affected,ODOO:l})),
+          warning
+        }
+      }
       const query = `SELECT DISTINCT
        H.ID, H.CANAL, H.CODVEND, H.CODCLI, H.PHPVTA, H.PHNUME,
        H.FECHAINCID, H.MONTDEV, H.MONEDA, H.NOMCONTACTO, H.NUMTLFO,
@@ -188,7 +228,7 @@ export const useIncidentStore = defineStore('incident', {
          LEFT JOIN SPEED400CS.TARTI A ON A.ARTCOD = D.CODPROD
          WHERE D.ID_INDH = ?`, [id]
       )
-      return { header: rows[0], details }
+      return { header: rows[0] ? {...rows[0],ORIGIN:'SPEED'} : null, details }
     },
     async visualizarRpta(id) {
       const rows = await this._query(
