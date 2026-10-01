@@ -1,27 +1,27 @@
 <template>
   <div class="q-pa-lg atc-page">
-    <div class="q-mb-sm"><div class="text-h6 text-weight-bold">Registro ATC ODOO</div><div class="text-caption text-grey-7">Nuevo registro de incidencia</div></div>
+    <div class="register-heading q-mb-sm"><div class="text-h6 text-weight-bold">Registro ATC ODOO</div><div class="text-caption text-grey-7">Nuevo registro de incidencia</div></div>
     <q-banner v-if="error" class="bg-red-1 text-negative q-mb-sm" rounded role="alert">{{ error }}</q-banner>
     <q-banner v-if="odoo.status && !odoo.status.ready" class="bg-orange-1 q-mb-sm">El registro no está disponible hasta completar la preparación de la base de incidencias.</q-banner>
     <q-banner v-if="odoo.status && !odoo.status.configured" class="bg-orange-1 q-mb-sm">No se pudo establecer la conexión con Odoo. Contacte al administrador.</q-banner>
-    <q-form @submit="save" class="row q-col-gutter-md">
-      <div class="col-12 col-md-6">
-        <q-card flat bordered class="search-card">
-          <q-card-section class="section-title"><q-icon name="mdi-magnify" /> Búsqueda de PICK</q-card-section>
-          <q-card-section class="search-fields">
-            <q-input v-model="warehouse" label="Almacén" maxlength="2" outlined dense stack-label :disable="busy" @keydown.enter.prevent="search" />
-            <q-input model-value="PICK" readonly label="Operación" outlined dense stack-label />
-            <q-input v-model="number" label="Correlativo" maxlength="5" inputmode="numeric" outlined dense stack-label :disable="busy" @keydown.enter.prevent="search" />
-            <q-btn label="Buscar PICK" aria-label="Buscar PICK" icon="mdi-magnify" class="primary-action" unelevated no-caps :loading="searching" :disable="saving" @click="search" />
+    <div class="lookup-bar">
+      <div class="lookup-heading"><q-icon name="mdi-magnify" /><div><strong>Buscar PICK finalizado</strong><span>Ingrese el almacén y correlativo del movimiento</span></div></div>
+      <div class="pick-search-fields">
+        <q-input v-model="warehouse" label="Almacén" maxlength="2" outlined dense stack-label :disable="busy" @keydown.enter.prevent="search" />
+        <q-input model-value="PICK" readonly label="Operación" outlined dense stack-label />
+        <q-input v-model="number" label="Correlativo" maxlength="5" inputmode="numeric" outlined dense stack-label :disable="busy" @keydown.enter.prevent="search" />
+        <q-btn label="Buscar" aria-label="Buscar PICK" icon="mdi-magnify" class="primary-action" unelevated no-caps :loading="searching" :disable="saving" @click="search" />
+      </div>
+    </div>
+    <q-form @submit="save" class="registration-layout">
+      <div class="col-12 col-md-5 form-column">
+        <q-card v-if="snapshot" flat bordered class="pick-summary-card">
+          <q-card-section class="section-title"><q-icon name="mdi-truck-delivery" /><span>Datos del PICK</span><q-space /><strong class="pick-name">{{ snapshot.pick.name }}</strong></q-card-section>
+          <q-card-section class="pick-fields">
+            <div v-for="field in documentFields" :key="field.label" :class="{'wide-field':field.label==='Cliente'}"><span>{{ field.label }}</span><strong>{{ field.value || '—' }}</strong></div>
           </q-card-section>
         </q-card>
-        <q-card v-if="snapshot" flat bordered class="q-mb-sm">
-          <q-card-section class="section-title"><q-icon name="mdi-truck-delivery" /> Datos del PICK</q-card-section>
-          <q-card-section class="row q-col-gutter-sm">
-            <div v-for="field in documentFields" :key="field.label" class="col-6 col-sm-4"><div class="text-caption text-grey-7">{{ field.label }}</div><div class="text-body2 text-weight-medium">{{ field.value || '—' }}</div></div>
-          </q-card-section>
-        </q-card>
-        <q-card flat bordered class="q-mb-sm">
+        <q-card flat bordered class="incident-form-card">
           <q-card-section class="section-title"><q-icon name="mdi-format-list-bulleted" /> Datos de Incidencia</q-card-section>
           <q-card-section class="row q-col-gutter-sm">
             <q-input :model-value="snapshot?.seller.code || ''" label="Cód. Vendedor" readonly outlined dense class="col-4" />
@@ -31,7 +31,7 @@
             <q-select v-model="form.responsible" :options="users" label="Responsable" outlined dense class="col-6 col-sm-4" :disable="busy" :rules="[v=>!!v || 'Seleccione responsable']" hide-bottom-space />
           </q-card-section>
         </q-card>
-        <q-card flat bordered class="q-mb-sm">
+        <q-card flat bordered class="contact-form-card">
           <q-card-section class="section-title"><q-icon name="mdi-account" /> Datos de Contacto</q-card-section>
           <q-card-section class="row q-col-gutter-sm">
             <q-input v-model="form.contact.name" label="Contacto" maxlength="150" outlined dense class="col-12 col-sm-4" :disable="busy" autocomplete="off" />
@@ -40,7 +40,7 @@
             <q-input v-model="form.contact.address" label="Dirección" maxlength="150" outlined dense class="col-12" :disable="busy" autocomplete="off" />
           </q-card-section>
         </q-card>
-        <q-card flat bordered>
+        <q-card flat bordered class="reason-evidence-card">
           <q-card-section class="section-title"><q-icon name="mdi-text" /> Motivo de Incidencia</q-card-section>
           <q-card-section><q-input v-model="form.reason" label="Describa el motivo" type="textarea" rows="3" maxlength="800" counter outlined dense :disable="busy" :rules="[v=>!!v?.trim() || 'Ingrese el motivo']" /></q-card-section>
           <q-separator />
@@ -56,15 +56,15 @@
           </q-card-section>
         </q-card>
       </div>
-      <div class="col-12 col-md-6 product-column">
-        <q-card flat bordered class="product-card q-mb-sm">
-          <q-card-section class="bg-positive text-white q-py-sm row items-center q-gutter-xs"><q-icon name="mdi-package-variant" size="sm" /><span class="text-weight-bold">Items del PICK ({{ available.length }})</span><q-space /><q-btn label="Todo" outline dense :disable="busy || !available.length" @click="selectAll" /><q-btn label="Agregar" icon="mdi-plus" outline dense :disable="busy || !available.some(l=>l.selected)" @click="addSelected" /></q-card-section>
-          <div class="product-scroll"><div v-if="!available.length" class="q-pa-lg text-center text-grey-6">{{ snapshot ? 'Todos los productos fueron agregados.' : 'Busque un PICK finalizado para cargar sus productos.' }}</div><q-list separator><q-item v-for="line in available" :key="line.key" tag="label" class="q-py-md"><q-item-section side top><q-checkbox v-model="line.selected" :disable="busy" :aria-label="`Seleccionar ${line.code}`" /></q-item-section><q-item-section><q-item-label class="text-weight-bold">{{ line.code }} · {{ line.name }}</q-item-label><q-item-label caption>Categoría: {{ line.category }} · Marca: {{ line.brand }}</q-item-label><div class="q-mt-sm"><OdooSupply :line="line" /></div></q-item-section><q-item-section side top><span>{{ line.quantity }} {{ line.unit }}</span><span class="text-caption">{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }}</span></q-item-section></q-item></q-list></div>
+      <div class="col-12 col-md-7 product-column">
+        <q-card flat bordered class="product-card available-card q-mb-sm">
+          <q-card-section class="section-title products-toolbar"><div><q-icon name="mdi-package-variant" /><span>Items del PICK</span><q-badge class="count-badge">{{ available.length }}</q-badge></div><div><q-btn label="Todo" flat dense no-caps class="secondary-action" :disable="busy || !available.length" @click="selectAll" /><q-btn label="Agregar" icon="mdi-plus" unelevated dense no-caps class="primary-action" :disable="busy || !available.some(l=>l.selected)" @click="addSelected" /></div></q-card-section>
+          <div class="product-scroll"><div v-if="!available.length" class="product-empty">{{ snapshot ? 'Todos los productos fueron agregados.' : 'Busque un PICK finalizado para cargar sus productos.' }}</div><q-list separator><q-item v-for="line in available" :key="line.key" tag="label" class="available-product"><q-item-section side><q-checkbox v-model="line.selected" :disable="busy" :aria-label="`Seleccionar ${line.code}`" /></q-item-section><q-item-section><q-item-label class="product-code">{{ line.code }}</q-item-label><q-item-label class="product-name">{{ line.name }}</q-item-label><q-item-label caption>Categoría: {{ line.category }} · Marca: {{ line.brand }}</q-item-label></q-item-section><q-item-section side class="product-values"><strong>{{ line.quantity }} {{ line.unit }}</strong><span>{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }}</span><q-btn v-if="line.purchases?.length || line.untraced" flat round dense size="sm" icon="mdi-information-outline"><q-menu max-width="360px"><div class="q-pa-md"><OdooSupply :line="line" /></div></q-menu></q-btn></q-item-section></q-item></q-list></div>
         </q-card>
-        <q-card flat bordered class="product-card">
+        <q-card flat bordered class="product-card selected-card">
           <q-card-section class="section-title"><q-icon name="mdi-clipboard-check-outline" /> Productos Seleccionados ({{ selected.length }})</q-card-section>
-          <div class="product-scroll"><div v-if="!selected.length" class="q-pa-lg text-center text-grey-6">Agregue los artículos que presentan la incidencia.</div><q-list separator><q-item v-for="(line,index) in selected" :key="line.key" class="q-py-md"><q-item-section side top><q-btn flat round dense icon="mdi-close" color="negative" :disable="busy" :aria-label="`Quitar ${line.code}`" @click="line.added=false;line.selected=false" /><q-badge color="grey-6">{{ index+1 }}</q-badge></q-item-section><q-item-section><q-item-label class="text-weight-bold">{{ line.code }} · {{ line.name }}</q-item-label><q-item-label caption>{{ line.unit }} · {{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }} con impuestos</q-item-label><div class="q-my-sm"><OdooSupply :line="line" /></div><q-input v-model.number="line.affected" label="Cantidad afectada" type="number" min="0.001" :max="line.quantity" step="0.001" outlined dense :disable="busy" :hint="`Movido: ${line.quantity} ${line.unit}`" :rules="[v=>Number(v)>0 && Number(v)<=line.quantity || `Ingrese entre 0.001 y ${line.quantity}`]" /></q-item-section></q-item></q-list></div>
-          <q-card-section class="bg-grey-2 text-right"><div class="text-caption">Monto de la incidencia con impuestos</div><div class="text-h6">{{ snapshot?.currency || '' }} {{ fmtMoney(total) }}</div></q-card-section>
+          <div class="product-scroll selected-scroll"><div v-if="!selected.length" class="product-empty">Agregue los artículos que presentan la incidencia.</div><div v-for="(line,index) in selected" :key="line.key" class="selected-product"><div class="selected-index">{{ index+1 }}</div><div class="selected-info"><div class="product-code">{{ line.code }}</div><div class="product-name">{{ line.name }}</div><div class="product-caption">{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }} con impuestos · Movido: {{ line.quantity }} {{ line.unit }}</div></div><div class="selected-quantity"><span>Cantidad afectada</span><q-input v-model.number="line.affected" type="number" min="0.001" :max="line.quantity" step="0.001" outlined dense hide-bottom-space input-class="text-center text-weight-bold" :disable="busy" :rules="[v=>Number(v)>0 && Number(v)<=line.quantity || `Máx. ${line.quantity}`]" /><small>Máx. {{ line.quantity }}</small></div><q-btn flat round dense icon="mdi-trash-can-outline" class="remove-product" :disable="busy" :aria-label="`Quitar ${line.code}`" @click="line.added=false;line.selected=false" /></div></div>
+          <q-card-section class="product-total"><div><strong>Total de la incidencia</strong><span>{{ selected.length }} producto{{ selected.length===1?'':'s' }} · Incluye impuestos</span></div><div>{{ snapshot?.currency || '' }} {{ fmtMoney(total) }}</div></q-card-section>
         </q-card>
         <div class="row justify-end q-gutter-sm q-mt-sm"><q-btn label="Nuevo" icon="mdi-refresh" color="secondary" outline :disable="busy" @click="clear" /><q-btn type="submit" label="Registrar" icon="mdi-check" color="positive" :loading="saving" :disable="searching || !odoo.status?.ready || !selected.length" /></div>
       </div>
@@ -351,10 +351,75 @@ async function save(){
 .search-card { display:block; width:auto; max-width:none; margin-bottom:8px; }
 .search-fields { display:grid; grid-template-columns:90px 110px 120px minmax(150px,1fr); gap:8px; padding:12px 16px; }
 .search-fields .q-btn { height:40px; }
-.product-column { display:flex; flex-direction:column; position:static; }
-.product-card { display:flex; flex-direction:column; flex:1; min-height:240px; }
-.product-scroll { flex:1; overflow:auto; max-height:380px; }
+.form-column > .q-card { margin-bottom:10px; }
+.product-column { display:block; position:sticky; top:12px; align-self:flex-start; }
+.product-card { display:block; min-height:0; }
+.product-scroll { overflow:auto; max-height:260px; }
+.selected-scroll { max-height:310px; }
+.product-empty { padding:22px; text-align:center; color:#7d8778; font-size:13px; }
+.available-product { min-height:76px; padding:10px 14px; }
+.product-code { color:#667b50; font-size:11px; font-weight:700; letter-spacing:.2px; }
+.product-name { color:#283329; font-size:13px; font-weight:600; line-height:1.35; margin:2px 0; }
+.product-values { min-width:108px; align-items:flex-end; color:#526146; }
+.product-values strong { font-size:13px; }
+.product-values span { color:#7d8778; font-size:11px; margin-top:2px; }
+.selected-product { display:grid; grid-template-columns:24px minmax(0,1fr) 116px 32px; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #e8ece5; }
+.selected-product:last-child { border-bottom:0; }
+.selected-index { display:flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px; background:#edf1e7; color:#5f7548; font-size:11px; font-weight:700; }
+.selected-info { min-width:0; }
+.selected-info .product-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.product-caption { color:#7d8778; font-size:11px; }
+.selected-quantity > span { display:block; margin-bottom:4px; color:#697663; font-size:10px; font-weight:600; text-align:center; }
+.selected-quantity small { display:block; margin-top:3px; color:#8a9385; font-size:10px; text-align:center; }
+.selected-quantity :deep(.q-field__control), .selected-quantity :deep(.q-field__marginal) { height:34px; min-height:34px; }
+.remove-product { color:#87917f; }
+.remove-product:hover { color:#bd3c3c; background:#fff2f2; }
+.product-total { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 16px; background:#f2f5ec; border-top:1px solid #dfe6d8; }
+.product-total strong, .product-total span { display:block; }
+.product-total span { color:#75806f; font-size:11px; margin-top:2px; }
+.product-total > div:last-child { color:#405d28; font-size:22px; font-weight:700; white-space:nowrap; }
 .subsection-title { padding:10px 16px 4px; }
-@media(max-width:700px) { .search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .search-fields .q-btn { grid-column:1/-1; } }
+@media(max-width:1023px) { .product-column { position:static; } }
+@media(max-width:700px) { .search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .search-fields .q-btn { grid-column:1/-1; } .selected-product { grid-template-columns:22px minmax(0,1fr) 96px 28px; gap:7px; padding:10px 8px; } .product-total { flex-wrap:wrap; } }
+
+/* Distribución del registro alineada con la vista de detalle. */
+.register-heading { margin-bottom:10px; }
+.lookup-bar { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:14px; padding:10px 12px 10px 16px; border:1px solid #e1e6df; border-radius:10px; background:#f7f9f4; }
+.lookup-heading { display:flex; align-items:center; gap:10px; min-width:220px; }
+.lookup-heading > .q-icon { color:#6f8259; font-size:22px; }
+.lookup-heading strong, .lookup-heading span { display:block; }
+.lookup-heading strong { color:#344332; font-size:13px; }
+.lookup-heading span { color:#7d8777; font-size:10px; margin-top:2px; }
+.registration-layout { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:14px 16px; align-items:start; }
+.form-column { display:contents; }
+.form-column > .q-card { margin:0; }
+.search-card { grid-column:1/-1; justify-self:start; margin:0; }
+.pick-summary-card { grid-column:1/-1; margin:0; }
+.incident-form-card { grid-column:1; }
+.contact-form-card { grid-column:2; }
+.reason-evidence-card { grid-column:1; }
+.product-column { grid-column:2; margin:0; }
+.section-title { min-height:44px; display:flex; align-items:center; padding:10px 14px; background:#f5f7f2; color:#3d4d34; border-bottom:1px solid #e4e9df; font-size:13px; font-weight:600; }
+.section-title > .q-icon { color:#768664; font-size:18px; }
+.pick-fields { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px 16px; padding:12px 16px; }
+.pick-fields .wide-field { grid-column:span 2; }
+.pick-fields span { display:block; color:#7e887a; font-size:10px; margin-bottom:2px; }
+.pick-fields strong { display:block; overflow:hidden; color:#2e392f; font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.pick-name { color:#536947; font-size:12px; letter-spacing:.2px; }
+.pick-search-toolbar { justify-content:space-between; gap:18px; padding:9px 12px 9px 16px; }
+.pick-search-title { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+.pick-search-title > .q-icon { color:#768664; font-size:19px; }
+.pick-search-fields { display:grid; grid-template-columns:82px 100px 115px 130px; align-items:center; gap:8px; margin-left:auto; }
+.pick-search-fields :deep(.q-field__control), .pick-search-fields :deep(.q-field__marginal) { height:36px; min-height:36px; background:#fff; }
+.pick-search-fields .q-btn { height:36px; }
+.products-toolbar { justify-content:space-between; gap:12px; }
+.products-toolbar > div { display:flex; align-items:center; gap:7px; }
+.products-toolbar > div:last-child { margin-left:auto; }
+.products-toolbar .q-btn { min-height:32px; }
+.incident-form-card > .q-card__section:last-child, .contact-form-card > .q-card__section:last-child { padding:12px 14px; }
+.reason-evidence-card { align-self:start; }
+@media(max-width:1023px) { .registration-layout { grid-template-columns:1fr; } .search-card,.pick-summary-card,.incident-form-card,.contact-form-card,.reason-evidence-card,.product-column { grid-column:1; } .pick-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:760px) { .lookup-bar { display:block; } .lookup-heading { margin-bottom:10px; } .pick-search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; } .pick-search-fields .q-btn { grid-column:1/-1; } }
+@media(max-width:599px) { .pick-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .pick-fields .wide-field { grid-column:span 2; } }
 </style>
 
