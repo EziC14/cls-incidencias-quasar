@@ -1,5 +1,5 @@
 <template>
-  <div style="position: relative; min-height: calc(100vh - 70px)">
+  <div class="incidence-list-page">
     <div v-if="pageLoading" class="absolute-full flex flex-center bg-white" style="z-index: 9999">
       <div class="text-center">
         <q-spinner color="primary" size="64px" />
@@ -8,16 +8,16 @@
     </div>
 
     <template v-if="!pageLoading">
-      <div class="q-pa-lg" style="max-width: 1400px; margin: 0 auto">
+      <div class="q-pa-lg list-shell">
 
         <!-- Header -->
-        <div class="row items-center q-mb-lg">
+        <div class="row items-center list-heading">
           <div>
             <div class="text-h5 text-weight-bold">Incidencias Corporativas</div>
             <div class="text-caption text-grey-7">Listado y búsqueda de incidencias</div>
           </div>
           <q-space />
-<q-btn
+          <q-btn
             v-if="auth.isAdmin && selected.length > 0"
             label="Asignar"
             color="primary"
@@ -26,55 +26,56 @@
             @click="asignarSelected"
             style="border-radius: 8px"
             no-caps
-            class="q-mr-sm"
+            class="header-primary-action"
           />
           <q-btn
             v-if="auth.isAdmin && selected.length > 0"
             label="Anular"
             color="negative"
-            unelevated
+            outline
             icon="mdi-cancel"
             @click="anularSelected"
             style="border-radius: 8px"
             no-caps
-            class="q-mr-sm"
+            class="header-danger-action"
           />
           <q-btn
             v-if="auth.isAdmin && incidencias.length > 0"
             label="Exportar"
-            color="accent"
             icon="mdi-file-export"
-            unelevated
-            class="q-mr-sm"
+            outline
+            no-caps
+            class="header-secondary-action"
             :loading="exportando"
             @click="exportar"
           />
           <q-btn
             v-if="auth.isAdmin"
             label="Importar Excel"
-            color="secondary"
             icon="mdi-file-excel"
-            unelevated
+            outline
+            no-caps
+            class="header-secondary-action"
             @click="openImport"
           />
         </div>
 
         <!-- Filtros -->
-        <q-card flat bordered class="q-mb-md">
-          <q-card-section class="bg-primary text-white">
+        <q-card flat bordered class="filter-card">
+          <q-card-section class="filter-heading">
             <div class="row items-center">
               <q-icon name="mdi-filter" size="sm" class="q-mr-sm" />
               <span class="text-weight-bold">Filtros</span>
               <q-space />
-              <q-btn v-if="tieneFiltros" label="Limpiar" color="white" flat dense icon="mdi-close" @click="limpiarFiltros" />
+              <q-btn v-if="tieneFiltros" label="Limpiar" flat dense no-caps icon="mdi-close" class="clear-filter" @click="limpiarFiltros" />
             </div>
           </q-card-section>
-          <q-card-section class="q-pt-md">
-            <div class="row q-col-gutter-sm q-mb-md">
+          <q-card-section class="filter-body">
+            <div class="filter-row">
               <q-select v-model="filtros.origin" :options="['SPEED','ODOO']" label="Origen (todos)" clearable outlined dense class="col-4" @update:model-value="buscar" />
               <q-input v-model="filtros.pick" label="PICK Odoo, ej. 03/PICK/00005" clearable outlined dense class="col-8" @keyup.enter="buscar" />
             </div>
-            <div class="row q-col-gutter-sm items-end">
+            <div class="filter-row">
               <q-input
                 v-model="filtros.nroIncd"
                 label="Nro Incidencia"
@@ -101,18 +102,18 @@
                 clearable hide-bottom
                 @update:model-value="buscar"
               />
-              <div class="col-2">
+              <div class="search-filter-action">
                 <q-btn
                   color="primary" icon="mdi-magnify" unelevated
                   @click="buscar" :loading="buscando"
-                  class="full-width" style="height: 40px"
+                  class="full-width search-filter-btn"
                 />
               </div>
-              <div class="col-3">
+              <div class="advanced-filter-action">
                 <q-btn
-                  label="Filtros" color="secondary" outline icon="mdi-cog"
+                  label="Más filtros" outline icon="mdi-tune-variant"
                   @click="showFiltros = true"
-                  class="full-width" style="height: 40px"
+                  class="full-width advanced-filter-btn" no-caps
                 />
               </div>
             </div>
@@ -161,11 +162,15 @@
 
         <!-- Resultados -->
         <div>
-          <div class="row items-center q-mb-sm q-px-sm">
-            <div class="text-subtitle2 text-grey-7">
+          <div class="result-summary">
+            <div>
               <q-icon name="mdi-format-list-bulleted" size="18px" class="q-mr-sm" />
               {{ total }} incidencias
             </div>
+          </div>
+
+          <div v-if="incidencias.length" class="list-columns" aria-hidden="true">
+            <span></span><span>Incidencia</span><span>Cliente / documento</span><span>Tipo</span><span>Responsable</span><span>Fecha</span><span>Monto</span><span>Estado</span>
           </div>
 
           <div v-if="!incidencias.length && !buscando" class="text-center text-grey-4 q-py-xl">
@@ -180,68 +185,15 @@
             flat
             @click="abrirDetalle(inc)"
           >
-            <q-card-section class="q-pa-md">
-              <div class="row no-wrap">
-                <div class="col-auto flex items-center q-pr-md">
-                  <q-checkbox
-                    :model-value="selected.includes(inc.ID)"
-                    @click.stop
-                    @update:model-value="toggleSelection(inc.ID)"
-                    dense
-                  />
-                </div>
-                <div class="col">
-                  <div class="row items-center">
-                    <span class="text-weight-bold" style="font-size: 1rem; color: #37474f">
-                      INCD-{{ String(inc.ID).padStart(5, '0') }}
-                    </span>
-                    <q-badge :color="inc.ORIGIN === 'ODOO' ? 'purple' : 'blue-grey'" class="q-ml-sm">{{ inc.ORIGIN || 'SPEED' }}</q-badge>
-                    <q-space />
-                    <q-badge rounded :color="getEstadoColor(inc.ESTADOINCD)" class="q-px-sm q-py-xs text-weight-medium">
-                      {{ getEstadoLabel(inc.ESTADOINCD) }}
-                    </q-badge>
-                  </div>
-                  <div class="q-mt-xs" style="font-size: 0.95rem">
-                    <span class="text-weight-bold" style="color: #EF6C00">{{ inc.CLINOM || 'Sin cliente' }}</span>
-                  </div>
-                  <div class="text-caption text-grey-6 q-mt-xs">
-                    <template v-if="inc.ORIGIN === 'ODOO'">{{ inc.PICK_NAME }}</template>
-                    <template v-else>Pedido {{ inc.PHPVTA }}-{{ inc.PHNUME }}</template>
-                    <q-icon name="mdi-circle-small" size="14px" />
-                    {{ inc.DESCTIPO || inc.TIPINCD }}
-                    <template v-if="inc.MONTDEV">
-                      <q-icon name="mdi-circle-small" size="14px" />
-                      {{ String(inc.MONEDA).trim() === '1' ? 'USD' : 'S/' }} {{ Number(inc.MONTDEV).toLocaleString('es-PE', { minimumFractionDigits: 2 }) }}
-                    </template>
-                  </div>
-                  <div class="row items-center q-mt-sm q-gutter-x-md">
-                    <div class="flex items-center text-caption" style="color: #78909c">
-                      <q-icon name="mdi-calendar" size="14px" class="q-mr-xs" />
-                      <span class="text-weight-medium">{{ fmtFecha(inc.FECHAINCID) }}</span>
-                    </div>
-                    <div class="flex items-center text-caption" style="color: #90a4ae">
-                      <q-icon name="mdi-calendar-plus" size="14px" class="q-mr-xs" />
-                      {{ fmtFecha(inc.FECHACREA) }}
-                    </div>
-                    <div class="flex items-center text-caption" style="color: #90a4ae">
-                      <q-icon name="mdi-account-plus" size="14px" class="q-mr-xs" />
-                      {{ inc.USUARIOCREA }}
-                    </div>
-                    <div v-if="inc.USRENC" class="flex items-center text-caption text-weight-medium" style="color: #EF6C00">
-                      <q-icon name="mdi-account-check" size="14px" class="q-mr-xs" />
-                      {{ inc.USRENC }}
-                    </div>
-                    <div v-else class="flex items-center text-caption" style="color: #b0bec5">
-                      <q-icon name="mdi-account-off" size="14px" class="q-mr-xs" />
-                      Sin responsable
-                    </div>
-                    <div v-if="inc.USUCIERRE" class="flex items-center text-caption" style="color: #00838F">
-                      <q-icon name="mdi-check-circle" size="14px" class="q-mr-xs" />
-                      Cerrado por: {{ inc.USUCIERRE }}
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <q-card-section class="incidence-row">
+              <div class="row-select"><q-checkbox :model-value="selected.includes(inc.ID)" @click.stop @update:model-value="toggleSelection(inc.ID)" dense /></div>
+              <div class="incident-identity"><strong>INCD-{{ String(inc.ID).padStart(5, '0') }}</strong><q-badge class="origin-label" :class="{'origin-odoo':inc.ORIGIN==='ODOO'}">{{ inc.ORIGIN || 'SPEED' }}</q-badge><small>Creó {{ inc.USUARIOCREA || '—' }}</small></div>
+              <div class="incident-client"><strong>{{ inc.CLINOM || 'Sin cliente' }}</strong><span v-if="inc.ORIGIN === 'ODOO'">{{ inc.PICK_NAME || 'PICK no disponible' }}</span><span v-else>Pedido {{ inc.PHPVTA }}-{{ inc.PHNUME }}</span></div>
+              <div class="incident-type"><span>{{ inc.DESCTIPO || inc.TIPINCD || '—' }}</span></div>
+              <div class="incident-owner"><q-icon :name="inc.USRENC ? 'mdi-account-check-outline' : 'mdi-account-off-outline'" /><span>{{ inc.USRENC || 'Sin responsable' }}</span></div>
+              <div class="incident-date"><strong>{{ fmtFecha(inc.FECHAINCID) }}</strong><span>Registro {{ fmtFecha(inc.FECHACREA) }}</span></div>
+              <div class="incident-amount"><strong v-if="inc.MONTDEV">{{ String(inc.MONEDA).trim() === '1' ? 'USD' : 'S/' }} {{ Number(inc.MONTDEV).toLocaleString('es-PE', { minimumFractionDigits: 2 }) }}</strong><span v-else>—</span></div>
+              <div class="incident-status"><q-badge rounded :color="getEstadoColor(inc.ESTADOINCD)">{{ getEstadoLabel(inc.ESTADOINCD) }}</q-badge><q-icon name="mdi-chevron-right" /></div>
             </q-card-section>
           </q-card>
 
@@ -831,6 +783,28 @@ async function executeAnular() {
 </script>
 
 <style scoped>
+.incidence-list-page { position:relative; min-height:calc(100vh - 70px); background:#fafbf9; }
+.list-shell { max-width:1480px; margin:0 auto; }
+.list-heading { min-height:44px; gap:8px; margin-bottom:14px; }
+.list-heading :deep(.q-btn) { min-height:36px; padding:0 13px; border-radius:8px; font-size:12px; }
+.header-primary-action { background:#d5e789 !important; color:#34491f !important; }
+.header-danger-action { background:#fff !important; }
+.header-secondary-action { color:#536647 !important; border-color:#aebaa5 !important; background:#fff !important; }
+.list-heading :deep(.q-btn__content) { flex-wrap:nowrap; gap:6px; white-space:nowrap; }
+.filter-card { margin-bottom:14px; border:1px solid #e1e6df; border-radius:10px; overflow:hidden; }
+.filter-heading { padding:9px 14px; background:#f5f7f2; color:#3d4d34; border-bottom:1px solid #e4e9df; font-size:13px; }
+.filter-heading .q-icon { color:#748563; }
+.clear-filter { color:#657855; }
+.filter-body { display:grid; grid-template-columns:138px minmax(230px,1.6fr) 135px 160px minmax(175px,1fr) 48px 158px; align-items:center; gap:9px; padding:11px 12px; }
+.filter-row { display:contents; }
+.filter-body :deep(.col-2),.filter-body :deep(.col-3),.filter-body :deep(.col-4),.filter-body :deep(.col-8) { width:auto; max-width:none; padding:0; }
+.filter-body :deep(.q-field__control),.filter-body :deep(.q-field__marginal) { height:38px; min-height:38px; }
+.search-filter-btn { height:38px; min-height:38px; border-radius:7px; }
+.advanced-filter-btn { height:38px; min-height:38px; color:#607451; border-color:#aebba4; border-radius:7px; }
+.advanced-filter-btn :deep(.q-btn__content) { flex-wrap:nowrap; gap:6px; line-height:1; white-space:nowrap; }
+.result-summary { display:flex; align-items:center; min-height:32px; padding:0 8px; color:#687566; font-size:12px; }
+.list-columns,.incidence-row { display:grid; grid-template-columns:34px 148px minmax(250px,2.1fr) minmax(145px,1fr) minmax(140px,1fr) 118px 122px 132px; gap:14px; align-items:center; }
+.list-columns { padding:7px 14px 8px; color:#7d8978; border-bottom:1px solid #e3e8df; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.35px; }
 .import-dialog {
   width: 480px;
   max-width: 90vw;
@@ -838,12 +812,37 @@ async function executeAnular() {
   box-shadow: 0 12px 40px rgba(0,0,0,0.18);
 }
 .inc-card {
-  border-radius: 12px !important;
-  border: 1px solid #e8e8e8 !important;
+  margin-bottom:7px;
+  border-radius:9px !important;
+  border:1px solid #e4e8e1 !important;
+  background:#fff;
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 .inc-card:hover {
-  border-color: #D2E186 !important;
-  box-shadow: 0 2px 8px rgba(210, 225, 134, 0.3);
+  border-color:#aebd9e !important;
+  box-shadow:0 3px 10px rgba(55,76,42,.09);
 }
+.inc-card:has(.q-checkbox__inner--truthy) { border-color:#bfd08e !important; background:#fbfdf6; }
+.incidence-row { min-height:76px; padding:10px 14px; }
+.incident-identity,.incident-client,.incident-date { min-width:0; }
+.incident-identity strong,.incident-identity small,.incident-client strong,.incident-client span,.incident-date strong,.incident-date span { display:block; }
+.incident-identity strong { color:#344235; font-size:13px; }
+.origin-label { margin:3px 0; padding:2px 6px; background:#e9eee4; color:#607451; font-size:9px; }
+.origin-label.origin-odoo { background:#eee9f5; color:#705887; }
+.incident-identity small,.incident-date span { color:#90998c; font-size:9px; }
+.incident-client strong { overflow:hidden; color:#354438; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.incident-client span { overflow:hidden; margin-top:4px; color:#758071; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.incident-type { color:#596657; font-size:11px; line-height:1.35; }
+.incident-owner { display:flex; align-items:center; gap:5px; min-width:0; color:#667561; font-size:11px; }
+.incident-owner .q-icon { flex-shrink:0; font-size:16px; }
+.incident-owner span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.incident-date strong { color:#4b584c; font-size:11px; }
+.incident-date span { margin-top:3px; }
+.incident-amount { color:#3f5d2a; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.incident-status { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.incident-status .q-badge { min-width:74px; justify-content:center; padding:5px 8px; font-size:10px; }
+.incident-status > .q-icon { color:#9aa394; font-size:19px; }
+@media(max-width:1250px) { .filter-body { grid-template-columns:128px minmax(190px,1fr) 120px 145px minmax(145px,1fr) 44px 145px; } .list-columns,.incidence-row { grid-template-columns:32px 138px minmax(200px,2fr) minmax(125px,1fr) minmax(120px,1fr) 105px 118px; gap:10px; } .list-columns > :nth-child(7),.incident-amount { display:none; } }
+@media(max-width:850px) { .filter-body { grid-template-columns:repeat(2,minmax(0,1fr)); } .search-filter-action,.advanced-filter-action { width:100%; } .list-columns { display:none; } .incidence-row { grid-template-columns:30px minmax(0,1fr) auto; gap:8px 12px; } .row-select { grid-row:1/3; } .incident-identity { grid-column:2; } .incident-client { grid-column:2; } .incident-type,.incident-owner,.incident-date { grid-column:2; } .incident-status { grid-column:3; grid-row:1/4; align-self:stretch; flex-direction:column; justify-content:space-between; align-items:flex-end; } }
+@media(max-width:599px) { .list-shell { padding:14px; } .list-heading { align-items:flex-start; gap:8px; } .filter-body { grid-template-columns:1fr; } .incidence-row { padding:10px; } .incident-type,.incident-date { display:none; } }
 </style>
