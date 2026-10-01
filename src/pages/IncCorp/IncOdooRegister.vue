@@ -41,8 +41,8 @@
           </q-card-section>
         </q-card>
         <q-card flat bordered class="reason-evidence-card">
-          <q-card-section class="section-title"><q-icon name="mdi-text" /> Motivo de Incidencia</q-card-section>
-          <q-card-section><q-input v-model="form.reason" label="Describa el motivo" type="textarea" rows="3" maxlength="800" counter outlined dense :disable="busy" :rules="[v=>!!v?.trim() || 'Ingrese el motivo']" /></q-card-section>
+          <q-card-section class="section-title reason-title"><q-icon name="mdi-text" /> Motivo de Incidencia</q-card-section>
+          <q-card-section class="reason-content"><q-input v-model="form.reason" label="Describa el motivo" type="textarea" rows="2" maxlength="800" counter outlined dense :disable="busy" :rules="[v=>!!v?.trim() || 'Ingrese el motivo']" /></q-card-section>
           <q-separator />
           <q-card-section class="subsection-title evidence-heading"><div><q-icon name="mdi-paperclip" /> Evidencias <q-badge class="count-badge q-ml-xs">{{ evidenceFiles.length }}</q-badge></div><span>Opcional</span></q-card-section>
           <q-card-section class="evidence-content">
@@ -58,7 +58,7 @@
       </div>
       <div class="col-12 col-md-7 product-column">
         <q-card flat bordered class="product-card available-card q-mb-sm">
-          <q-card-section class="section-title products-toolbar"><div><q-icon name="mdi-package-variant" /><span>Items del PICK</span><q-badge class="count-badge">{{ available.length }}</q-badge></div><div><q-btn label="Todo" flat dense no-caps class="secondary-action" :disable="busy || !available.length" @click="selectAll" /><q-btn label="Agregar" icon="mdi-plus" unelevated dense no-caps class="primary-action" :disable="busy || !available.some(l=>l.selected)" @click="addSelected" /></div></q-card-section>
+          <q-card-section class="section-title products-toolbar"><div><q-icon name="mdi-package-variant" /><span>Items del PICK</span><q-badge class="count-badge">{{ available.length }}</q-badge></div><div class="product-actions-compact"><q-btn label="Seleccionar todos" icon="mdi-checkbox-multiple-marked-outline" flat dense no-caps class="select-all-btn" :disable="busy || !available.length" @click="selectAll" /><q-btn label="Agregar" icon="mdi-plus" unelevated dense no-caps class="primary-action add-products-btn" :disable="busy || !available.some(l=>l.selected)" @click="addSelected" /></div></q-card-section>
           <div class="product-scroll"><div v-if="!available.length" class="product-empty">{{ snapshot ? 'Todos los productos fueron agregados.' : 'Busque un PICK finalizado para cargar sus productos.' }}</div><q-list separator><q-item v-for="line in available" :key="line.key" tag="label" class="available-product"><q-item-section side><q-checkbox v-model="line.selected" :disable="busy" :aria-label="`Seleccionar ${line.code}`" /></q-item-section><q-item-section><q-item-label class="product-code">{{ line.code }}</q-item-label><q-item-label class="product-name">{{ line.name }}</q-item-label><q-item-label caption>Categoría: {{ line.category }} · Marca: {{ line.brand }}</q-item-label></q-item-section><q-item-section side class="product-values"><strong>{{ line.quantity }} {{ line.unit }}</strong><span>{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }}</span><q-btn v-if="line.purchases?.length || line.untraced" flat round dense size="sm" icon="mdi-information-outline"><q-menu max-width="360px"><div class="q-pa-md"><OdooSupply :line="line" /></div></q-menu></q-btn></q-item-section></q-item></q-list></div>
         </q-card>
         <q-card flat bordered class="product-card selected-card">
@@ -66,7 +66,7 @@
           <div class="product-scroll selected-scroll"><div v-if="!selected.length" class="product-empty">Agregue los artículos que presentan la incidencia.</div><div v-for="(line,index) in selected" :key="line.key" class="selected-product"><div class="selected-index">{{ index+1 }}</div><div class="selected-info"><div class="product-code">{{ line.code }}</div><div class="product-name">{{ line.name }}</div><div class="product-caption">{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }} con impuestos · Movido: {{ line.quantity }} {{ line.unit }}</div></div><div class="selected-quantity"><span>Cantidad afectada</span><q-input v-model.number="line.affected" type="number" min="0.001" :max="line.quantity" step="0.001" outlined dense hide-bottom-space input-class="text-center text-weight-bold" :disable="busy" :rules="[v=>Number(v)>0 && Number(v)<=line.quantity || `Máx. ${line.quantity}`]" /><small>Máx. {{ line.quantity }}</small></div><q-btn flat round dense icon="mdi-trash-can-outline" class="remove-product" :disable="busy" :aria-label="`Quitar ${line.code}`" @click="line.added=false;line.selected=false" /></div></div>
           <q-card-section class="product-total"><div><strong>Total de la incidencia</strong><span>{{ selected.length }} producto{{ selected.length===1?'':'s' }} · Incluye impuestos</span></div><div>{{ snapshot?.currency || '' }} {{ fmtMoney(total) }}</div></q-card-section>
         </q-card>
-        <div class="row justify-end q-gutter-sm q-mt-sm"><q-btn label="Nuevo" icon="mdi-refresh" color="secondary" outline :disable="busy" @click="clear" /><q-btn type="submit" label="Registrar" icon="mdi-check" color="positive" :loading="saving" :disable="searching || !odoo.status?.ready || !selected.length" /></div>
+        <div class="registration-actions"><q-btn label="Nuevo registro" icon="mdi-refresh" outline no-caps class="new-record-btn" :disable="busy" @click="clear" /><q-btn type="submit" label="Registrar incidencia" icon="mdi-check" unelevated no-caps class="primary-action submit-incident-btn" :loading="saving" :disable="searching || !odoo.status?.ready || !selected.length" /></div>
       </div>
     </q-form>
   </div>
@@ -396,9 +396,23 @@ async function save(){
 .search-card { grid-column:1/-1; justify-self:start; margin:0; }
 .pick-summary-card { grid-column:1/-1; margin:0; }
 .incident-form-card { grid-column:1; }
-.contact-form-card { grid-column:2; }
-.reason-evidence-card { grid-column:1; }
-.product-column { grid-column:2; margin:0; }
+.contact-form-card { grid-column:2; border-left:3px solid #809565 !important; background:#fafbf8; }
+.contact-form-card > .section-title { background:#f0f4eb; }
+.reason-evidence-card { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,3fr) minmax(360px,2fr); align-self:start; }
+.reason-evidence-card > .reason-title { grid-column:1; grid-row:1; }
+.reason-evidence-card > .reason-content { grid-column:1; grid-row:2; padding:12px 14px; }
+.reason-evidence-card > .q-separator { display:none; }
+.reason-evidence-card > .evidence-heading { grid-column:2; grid-row:1; border-left:1px solid #e4e9df; border-bottom:1px solid #e4e9df; padding:10px 14px; background:#f5f7f2; }
+.reason-evidence-card > .evidence-content { grid-column:2; grid-row:2; border-left:1px solid #e4e9df; padding:10px 12px; }
+.product-column { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:14px 16px; align-items:start; margin:0; position:static; }
+.product-column > .product-card { margin:0; }
+.product-column > .registration-actions, .product-column > .row.justify-end { grid-column:1/-1; }
+.registration-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; padding-top:2px; }
+.registration-actions .q-btn { min-height:40px; border-radius:8px; padding:0 16px; font-size:13px; font-weight:600; }
+.new-record-btn { color:#607052; border-color:#aebaa4; background:#fff; }
+.new-record-btn:hover { background:#f5f7f2; }
+.submit-incident-btn { min-width:190px; box-shadow:0 3px 8px rgba(69,94,46,.18); }
+.registration-actions :deep(.q-icon) { font-size:20px; }
 .section-title { min-height:44px; display:flex; align-items:center; padding:10px 14px; background:#f5f7f2; color:#3d4d34; border-bottom:1px solid #e4e9df; font-size:13px; font-weight:600; }
 .section-title > .q-icon { color:#768664; font-size:18px; }
 .pick-fields { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px 16px; padding:12px 16px; }
@@ -416,10 +430,15 @@ async function save(){
 .products-toolbar > div { display:flex; align-items:center; gap:7px; }
 .products-toolbar > div:last-child { margin-left:auto; }
 .products-toolbar .q-btn { min-height:32px; }
+.product-actions-compact { padding:3px; border:1px solid #dfe6d8; border-radius:9px; background:#fff; }
+.product-actions-compact .select-all-btn { height:30px; min-height:30px; padding:0 9px; color:#5f7449; border-radius:7px; font-size:11px; }
+.product-actions-compact .select-all-btn :deep(.q-icon) { font-size:17px; }
+.product-actions-compact .add-products-btn { min-height:30px; padding:0 12px 0 9px; border-radius:7px; font-size:12px; }
+.product-actions-compact .add-products-btn :deep(.q-icon) { font-size:18px; }
 .incident-form-card > .q-card__section:last-child, .contact-form-card > .q-card__section:last-child { padding:12px 14px; }
 .reason-evidence-card { align-self:start; }
-@media(max-width:1023px) { .registration-layout { grid-template-columns:1fr; } .search-card,.pick-summary-card,.incident-form-card,.contact-form-card,.reason-evidence-card,.product-column { grid-column:1; } .pick-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } }
-@media(max-width:760px) { .lookup-bar { display:block; } .lookup-heading { margin-bottom:10px; } .pick-search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; } .pick-search-fields .q-btn { grid-column:1/-1; } }
-@media(max-width:599px) { .pick-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .pick-fields .wide-field { grid-column:span 2; } }
+@media(max-width:1023px) { .registration-layout { grid-template-columns:1fr; } .search-card,.pick-summary-card,.incident-form-card,.contact-form-card,.reason-evidence-card,.product-column { grid-column:1; } .pick-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .reason-evidence-card { grid-template-columns:1fr 1fr; } }
+@media(max-width:760px) { .lookup-bar { display:block; } .lookup-heading { margin-bottom:10px; } .pick-search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; } .pick-search-fields .q-btn { grid-column:1/-1; } .reason-evidence-card,.product-column { grid-template-columns:1fr; } .reason-evidence-card > .reason-title,.reason-evidence-card > .reason-content,.reason-evidence-card > .evidence-heading,.reason-evidence-card > .evidence-content { grid-column:1; grid-row:auto; border-left:0; } .reason-evidence-card > .evidence-heading { border-top:1px solid #e4e9df; } }
+@media(max-width:599px) { .pick-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .pick-fields .wide-field { grid-column:span 2; } .registration-actions { display:grid; grid-template-columns:1fr 1.35fr; } .registration-actions .q-btn,.submit-incident-btn { width:100%; min-width:0; padding:0 8px; } }
 </style>
 
