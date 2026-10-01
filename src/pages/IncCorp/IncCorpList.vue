@@ -122,39 +122,58 @@
 
         <!-- Dialog filtros avanzados -->
         <q-dialog v-model="showFiltros" persistent>
-          <q-card style="min-width: 600px; max-width: 700px">
-            <q-card-section class="bg-primary text-white q-py-sm" style="cursor: move" @mousedown.prevent="onHeaderMouseDown">
+          <q-card class="advanced-filter-dialog">
+            <q-card-section class="advanced-filter-header" style="cursor: move" @mousedown.prevent="onHeaderMouseDown">
               <div class="row items-center">
-                <q-icon name="mdi-filter" size="sm" class="q-mr-sm" />
-                <span class="text-weight-bold">Filtros Avanzados</span>
+                <div class="advanced-filter-icon"><q-icon name="mdi-tune-variant" size="20px" /></div>
+                <div>
+                  <div class="text-weight-bold">Más filtros</div>
+                  <div class="advanced-filter-subtitle">Completa solo los datos que necesites para buscar</div>
+                </div>
                 <q-space />
-                <q-btn flat dense icon="mdi-close" v-close-popup />
+                <q-btn flat round dense icon="mdi-close" v-close-popup aria-label="Cerrar" />
               </div>
             </q-card-section>
-            <q-card-section class="q-pt-sm q-pb-md">
-              <div class="row q-col-gutter-sm items-end">
-                <q-input v-model="filtros.codVend" label="Cód. Vendedor" outlined dense class="col-4" hide-bottom />
-                <q-input v-model="filtros.codCli" label="Cód. Cliente" outlined dense class="col-4" hide-bottom />
-                <q-select v-model="filtros.tipoInc" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" label="Tipo" outlined dense class="col-4" clearable hide-bottom emit-value map-options />
-                <q-select v-model="filtros.usuario" :options="store.usuarios" label="Usuario" outlined dense class="col-4" clearable hide-bottom />
-                <q-select v-model="filtros.usuarioCierre" :options="store.usuariosCierre" label="Cerrado por" outlined dense class="col-4" clearable hide-bottom />
-                <q-input v-model="filtros.desde" label="Desde" outlined dense type="date" class="col-4" hide-bottom />
-                <q-input v-model="filtros.hasta" label="Hasta" outlined dense type="date" class="col-4" hide-bottom />
-              </div>
-              <q-separator class="q-my-md" />
-              <div class="text-caption text-grey-7 q-mb-sm text-weight-medium">Pedido / Guía / OC / Factura</div>
-              <div class="row q-col-gutter-sm items-end">
-                <q-input v-model="filtros.pedidoSerie" label="Serie Pedido" outlined dense class="col-2" hide-bottom />
-                <q-input v-model="filtros.pedidoNro" label="Nro Pedido" outlined dense class="col-2" hide-bottom />
-                <q-input v-model="filtros.guia" label="Nro Guía" outlined dense class="col-3" hide-bottom />
-                <q-input v-model="filtros.oc" label="OC" outlined dense class="col-2" hide-bottom />
-                <q-input v-model="filtros.factura" label="Factura" outlined dense class="col-3" hide-bottom />
-              </div>
+            <q-card-section class="advanced-filter-content">
+              <section class="filter-section general-filter-section">
+                <div class="filter-section-heading"><q-icon name="mdi-card-account-details-outline" /><span>Datos de la incidencia</span></div>
+                <div class="advanced-fields-grid general-fields">
+                  <q-input v-model="filtros.codVend" label="Cód. vendedor" outlined dense hide-bottom />
+                  <q-input v-model="filtros.codCli" label="Cód. cliente" outlined dense hide-bottom />
+                  <q-select class="wide-field" v-model="filtros.tipoInc" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" label="Tipo de incidencia" outlined dense clearable hide-bottom emit-value map-options />
+                  <q-select v-model="filtros.usuario" :options="store.usuarios" label="Creada por" outlined dense clearable hide-bottom />
+                  <q-select v-model="filtros.usuarioCierre" :options="store.usuariosCierre" label="Cerrada por" outlined dense clearable hide-bottom />
+                </div>
+              </section>
+              <section class="filter-section date-filter-section">
+                <div class="filter-section-heading"><q-icon name="mdi-calendar-range" /><span>Fecha de incidencia</span></div>
+                <div class="advanced-fields-grid date-fields">
+                  <q-input v-model="filtros.desde" label="Desde" outlined dense type="date" hide-bottom />
+                  <q-input v-model="filtros.hasta" label="Hasta" outlined dense type="date" hide-bottom />
+                </div>
+              </section>
+              <section class="filter-section document-filter-section">
+                <div class="filter-section-heading"><q-icon name="mdi-file-document-multiple-outline" /><span>Documentos relacionados</span><span class="section-help">SPEED y Odoo</span></div>
+                <div class="advanced-fields-grid document-fields">
+                  <q-input v-model="filtros.guia" label="Nro. guía" outlined dense hide-bottom />
+                  <q-input v-model="filtros.oc" label="Orden de compra" outlined dense hide-bottom />
+                  <q-input v-model="filtros.factura" label="Nro. factura" outlined dense hide-bottom />
+                </div>
+              </section>
+              <section v-if="filtros.origin !== 'ODOO'" class="filter-section speed-filter-section">
+                <div class="filter-section-heading"><q-icon name="mdi-receipt-text-outline" /><span>Pedido de SPEED</span><span class="section-help">Solo SPEED</span></div>
+                <div class="advanced-fields-grid speed-fields">
+                  <q-input v-model="filtros.pedidoSerie" label="Serie del pedido" outlined dense hide-bottom />
+                  <q-input v-model="filtros.pedidoNro" label="Número del pedido" outlined dense hide-bottom />
+                </div>
+              </section>
+              <div v-else class="odoo-filter-note"><q-icon name="mdi-information-outline" size="18px" /><span>El PICK de Odoo se busca desde la barra principal.</span></div>
             </q-card-section>
-            <q-card-section class="q-py-sm bg-grey-2">
-              <div class="row justify-end q-gutter-sm">
-                <q-btn label="Cancelar" flat v-close-popup />
-                <q-btn label="Aplicar" color="primary" unelevated @click="aplicarFiltros" />
+            <q-card-section class="advanced-filter-footer">
+              <q-space />
+              <div class="advanced-filter-actions">
+                <q-btn label="Cancelar" flat no-caps class="filter-cancel-btn" v-close-popup />
+                <q-btn label="Aplicar" no-caps unelevated class="filter-apply-btn" @click="aplicarFiltros" />
               </div>
             </q-card-section>
           </q-card>
@@ -396,7 +415,7 @@ function filtrosIniciales() {
 }
 
 const filtros = ref(filtrosIniciales() || {
-  nroIncd: '', codVend: '', codCli: '',
+  origin: null, pick: '', nroIncd: '', codVend: '', codCli: '',
   tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null,
   pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '',
   desde: '', hasta: ''
@@ -477,7 +496,7 @@ function aplicarFiltros() {
 
 function limpiarFiltros() {
   localStorage.removeItem(STORAGE_KEY)
-  filtros.value = { nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
+  filtros.value = { origin: null, pick: '', nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
   showFiltros.value = false
   buscar()
 }
@@ -802,6 +821,27 @@ async function executeAnular() {
 .search-filter-btn { height:38px; min-height:38px; border-radius:7px; }
 .advanced-filter-btn { height:38px; min-height:38px; color:#607451; border-color:#aebba4; border-radius:7px; }
 .advanced-filter-btn :deep(.q-btn__content) { flex-wrap:nowrap; gap:6px; line-height:1; white-space:nowrap; }
+.advanced-filter-dialog { width:min(880px,calc(100vw - 40px)); max-width:880px; border-radius:14px; overflow:hidden; }
+.advanced-filter-header { padding:18px 24px; color:#26351f; background:#f4f7f1; border-bottom:1px solid #dce3d7; }
+.advanced-filter-icon { width:36px; height:36px; display:grid; place-items:center; margin-right:12px; color:#58743b; background:#e5eddc; border-radius:10px; }
+.advanced-filter-subtitle { margin-top:1px; color:#75816f; font-size:12px; font-weight:400; }
+.advanced-filter-content { padding:24px; display:grid; grid-template-columns:1fr 1fr; gap:24px 28px; }
+.filter-section { display:grid; align-content:start; gap:12px; }
+.general-filter-section,.document-filter-section { grid-column:1/-1; }
+.filter-section-heading { display:flex; align-items:center; gap:7px; color:#35452d; font-size:13px; font-weight:700; }
+.filter-section-heading .q-icon { color:#708562; font-size:18px; }
+.section-help { margin-left:4px; color:#8a9485; font-size:11px; font-weight:500; }
+.advanced-fields-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.general-fields { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.general-fields .wide-field { grid-column:span 2; }
+.general-fields > :nth-child(4),.general-fields > :nth-child(5) { grid-column:span 2; }
+.document-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.date-fields,.speed-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.odoo-filter-note { display:flex; align-items:center; gap:8px; padding:10px 12px; color:#63705d; background:#f6f8f4; border:1px solid #e0e6dc; border-radius:8px; font-size:12px; }
+.advanced-filter-footer { min-height:68px; padding:12px 24px; display:flex; align-items:center; border-top:1px solid #e2e6df; background:#fafbf9; }
+.advanced-filter-actions { display:flex; align-items:center; gap:8px; }
+.filter-cancel-btn { min-width:88px; height:38px; color:#687263; }
+.filter-apply-btn { min-width:108px; height:38px; color:#fff; background:#58773b; border-radius:7px; }
 .result-summary { display:flex; align-items:center; min-height:32px; padding:0 8px; color:#687566; font-size:12px; }
 .list-columns,.incidence-row { display:grid; grid-template-columns:34px 148px minmax(250px,2.1fr) minmax(145px,1fr) minmax(140px,1fr) 118px 122px 132px; gap:14px; align-items:center; }
 .list-columns { padding:7px 14px 8px; color:#7d8978; border-bottom:1px solid #e3e8df; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.35px; }
@@ -844,5 +884,6 @@ async function executeAnular() {
 .incident-status > .q-icon { color:#9aa394; font-size:19px; }
 @media(max-width:1250px) { .filter-body { grid-template-columns:128px minmax(190px,1fr) 120px 145px minmax(145px,1fr) 44px 145px; } .list-columns,.incidence-row { grid-template-columns:32px 138px minmax(200px,2fr) minmax(125px,1fr) minmax(120px,1fr) 105px 118px; gap:10px; } .list-columns > :nth-child(7),.incident-amount { display:none; } }
 @media(max-width:850px) { .filter-body { grid-template-columns:repeat(2,minmax(0,1fr)); } .search-filter-action,.advanced-filter-action { width:100%; } .list-columns { display:none; } .incidence-row { grid-template-columns:30px minmax(0,1fr) auto; gap:8px 12px; } .row-select { grid-row:1/3; } .incident-identity { grid-column:2; } .incident-client { grid-column:2; } .incident-type,.incident-owner,.incident-date { grid-column:2; } .incident-status { grid-column:3; grid-row:1/4; align-self:stretch; flex-direction:column; justify-content:space-between; align-items:flex-end; } }
+@media(max-width:700px) { .advanced-filter-dialog { width:calc(100vw - 20px); } .advanced-filter-header { padding:14px 16px; } .advanced-filter-content { padding:18px 16px; grid-template-columns:1fr; gap:20px; } .general-filter-section,.document-filter-section { grid-column:auto; } .advanced-fields-grid,.general-fields,.document-fields,.date-fields,.speed-fields { grid-template-columns:1fr; } .general-fields .wide-field,.general-fields > :nth-child(4),.general-fields > :nth-child(5) { grid-column:auto; } .advanced-filter-footer { padding:10px 14px; } .advanced-filter-actions { width:100%; display:grid; grid-template-columns:1fr 1fr; } .filter-cancel-btn,.filter-apply-btn { width:100%; } }
 @media(max-width:599px) { .list-shell { padding:14px; } .list-heading { align-items:flex-start; gap:8px; } .filter-body { grid-template-columns:1fr; } .incidence-row { padding:10px; } .incident-type,.incident-date { display:none; } }
 </style>
