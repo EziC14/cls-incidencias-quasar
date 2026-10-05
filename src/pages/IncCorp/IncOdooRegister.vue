@@ -459,5 +459,116 @@ async function save(){
 .quantity-control :deep(.q-field__control) {
   background:#fff;
 }
+
+/* Mayor jerarquía visual sin perder las superficies blancas. */
+.atc-page :deep(.q-card) {
+  border:1px solid #dbe3d5;
+  border-radius:12px;
+  box-shadow:0 5px 16px rgba(57,75,43,.07);
+}
+.page-heading .text-overline {
+  display:inline-flex;
+  align-items:center;
+  min-height:22px;
+  margin-bottom:3px;
+  padding:2px 9px;
+  border-radius:20px;
+  color:#536d36;
+  background:#eaf0dc;
+  font-weight:700;
+}
+.section-title {
+  min-height:54px;
+  padding:9px 14px;
+  border-bottom:1px solid #dfe6d9;
+  border-left:4px solid #688548;
+  background:#fff;
+  color:#2f4028;
+  font-size:13px;
+  font-weight:700;
+}
+.section-title > .q-icon,
+.section-title > div:first-child > .q-icon,
+.evidence-heading > div:first-child > .q-icon,
+.pick-search-title > .q-icon {
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 32px;
+  width:32px;
+  height:32px;
+  margin-right:9px;
+  border-radius:9px;
+  color:#536f34;
+  background:#eaf0dc;
+  font-size:18px;
+}
+.contact-form-card { border-left:1px solid #dbe3d5 !important; }
+.reason-evidence-card > .evidence-heading {
+  min-height:54px;
+  padding:9px 14px;
+  border-left:4px solid #688548;
+  background:#fff;
+  color:#2f4028;
+  font-weight:700;
+}
+.reason-evidence-card > .evidence-heading > div:first-child { display:flex; align-items:center; }
+.products-toolbar > div:first-child { display:flex; align-items:center; }
+.lookup-bar {
+  min-height:72px;
+  padding:12px 14px 12px 18px;
+  border:1px solid #d7e1ce;
+  border-left:5px solid #688548;
+  border-radius:12px;
+  box-shadow:0 4px 14px rgba(57,75,43,.07);
+}
+.lookup-heading > .q-icon {
+  display:grid;
+  place-items:center;
+  width:38px;
+  height:38px;
+  border-radius:10px;
+  color:#fff;
+  background:#688548;
+  font-size:21px;
+}
+.step-number {
+  box-shadow:inset 0 0 0 1px #d4dfc5;
+  font-weight:700;
+}
+.count-badge {
+  min-width:22px;
+  padding:4px 7px;
+  justify-content:center;
+  border-radius:10px;
+  color:#48602f;
+  background:#e4ecd8;
+}
+.product-actions-compact {
+  border-color:#d4dfca;
+  box-shadow:0 2px 7px rgba(57,75,43,.06);
+}
+.available-product:hover,
+.selected-product:hover,
+.affected-row:hover {
+  background:#fbfcf8;
+}
+.evidence-dropzone {
+  border-width:2px;
+  border-color:#c4d2b5;
+}
+.incident-form-card > .q-card__section:last-child,
+.contact-form-card > .q-card__section:last-child,
+.reason-evidence-card > .reason-content,
+.reason-evidence-card > .evidence-content,
+.pick-fields {
+  padding:14px 16px;
+}
+.registration-actions {
+  padding:8px 0 2px;
+}
+.submit-incident-btn {
+  min-height:42px;
+  box-shadow:0 4px 12px rgba(69,94,46,.24);
+}
 </style>
 
