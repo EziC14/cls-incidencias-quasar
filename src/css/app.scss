@@ -2,6 +2,12 @@
   --q-primary: #D2E186;
   --q-secondary: #FB8159;
   --q-accent: #415111;
+  --app-bg: #f7f8f1;
+  --app-surface: #ffffff;
+  --app-soft-green: #eef3df;
+  --app-border: #dce4d3;
+  --app-text: #263322;
+  --app-muted: #6f7a69;
 }
 
 .bg-primary,
@@ -22,6 +28,13 @@
 body {
   margin: 0;
   font-family: 'Roboto', sans-serif;
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+.q-page-container,
+.q-page {
+  background: var(--app-bg);
 }
 
 .q-card {

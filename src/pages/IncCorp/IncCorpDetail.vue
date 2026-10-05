@@ -1,21 +1,21 @@
 <template>
-  <div class="q-pa-lg incident-detail">
+  <div class="q-pa-lg incident-detail" :class="incidencia?.ORIGIN === 'ODOO' ? 'detail-origin-odoo' : 'detail-origin-speed'">
     <q-inner-loading :showing="loading" color="primary" size="48px" label="Cargando..." label-class="text-primary q-mt-sm" />
     <div class="detail-heading row items-center q-mb-md">
-      <q-btn flat round icon="mdi-arrow-left" @click="$router.back()" class="q-mr-xs" dense />
+      <q-btn flat round icon="mdi-arrow-left" @click="$router.back()" class="detail-back-btn q-mr-xs" dense aria-label="Volver" />
       <div>
         <div class="detail-title">INCD-{{ String(incidencia?.ID || id).padStart(4, '0') }}</div>
         <div class="text-caption text-grey-7">Detalle de la incidencia · Atención al cliente</div>
-        <q-badge class="origin-badge q-mt-xs">{{ incidencia?.ORIGIN || 'SPEED' }}</q-badge>
+        <q-badge class="origin-badge q-mt-xs" :class="incidencia?.ORIGIN === 'ODOO' ? 'origin-odoo' : 'origin-speed'">{{ incidencia?.ORIGIN || 'SPEED' }}</q-badge>
       </div>
       <q-space />
       <div v-if="incidencia" class="detail-actions">
-      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar" class="action-primary" icon="mdi-play-circle" @click="iniciarAtencion" unelevated style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Volver a Pendiente" color="orange" icon="mdi-undo" unelevated @click="reabrirIncidencia" class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar incidencia" color="secondary" icon="mdi-check-circle" @click="openCierre" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="incidencia?.ESTADOINCD !== '22' && incidencia?.ESTADOINCD !== '34'" label="Ver Cierre" color="secondary" icon="mdi-check-circle" @click="openCierreInfo" unelevated class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn label="Más Info" color="grey-8" icon="mdi-information-outline" @click="openInfo" flat class="q-mr-sm" style="height: 36px; border-radius: 8px" no-caps />
-      <q-btn v-if="auth.isAdmin" label="Historial" color="secondary" icon="mdi-history" @click="openHistorial" flat style="height: 36px; border-radius: 8px" no-caps />
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar atención" class="detail-action action-start" icon="mdi-play-circle-outline" @click="iniciarAtencion" unelevated no-caps />
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Volver a pendiente" icon="mdi-undo-variant" outline @click="reabrirIncidencia" class="detail-action action-reopen" no-caps />
+      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar incidencia" icon="mdi-check-circle-outline" @click="openCierre" unelevated class="detail-action action-close" no-caps />
+      <q-btn v-if="incidencia?.ESTADOINCD !== '22' && incidencia?.ESTADOINCD !== '34'" label="Ver cierre" icon="mdi-check-circle-outline" @click="openCierreInfo" outline class="detail-action action-view-close" no-caps />
+      <q-btn label="Más información" icon="mdi-information-outline" @click="openInfo" outline class="detail-action action-secondary" no-caps />
+      <q-btn v-if="auth.isAdmin" label="Historial" icon="mdi-history" @click="openHistorial" flat class="detail-action action-history" no-caps />
       </div>
     </div>
 
@@ -213,8 +213,8 @@
         </q-card-section>
         <q-card-section class="bg-grey-2 q-py-sm" style="border-radius: 0 0 14px 14px">
           <div class="row justify-end q-gutter-sm">
-            <q-btn label="Cancelar" flat v-close-popup style="border-radius: 8px" no-caps />
-            <q-btn label="Guardar" color="primary" unelevated @click="guardarResponsable" style="border-radius: 8px" no-caps />
+            <q-btn label="Cancelar" flat v-close-popup class="dialog-cancel-btn" no-caps />
+            <q-btn label="Guardar" unelevated @click="guardarResponsable" class="dialog-save-btn" no-caps />
           </div>
         </q-card-section>
       </q-card>
@@ -365,7 +365,7 @@ async function guardarResponsable() {
 </script>
 
 <style scoped>
-.incident-detail { max-width:1400px; margin:auto; position:relative; height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; color:#2c382e; }
+.incident-detail { container-type:inline-size; box-sizing:border-box; width:100%; max-width:1400px; margin:auto; position:relative; height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; color:#2c382e; }
 .detail-heading { flex-shrink:0; gap:12px; flex-wrap:wrap; }
 .detail-body { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:16px; flex:1; min-height:0; overflow:hidden; }
 .detail-main { min-height:0; align-self:start; overflow:visible; }
@@ -379,9 +379,10 @@ async function guardarResponsable() {
 .detail-sidebar { display:flex; flex-direction:column; min-height:0; gap:14px; overflow:hidden; }
 .products-card { flex:1; min-height:180px; display:flex; flex-direction:column; }
 .products-card > .detail-section-title, .products-card > .detail-total { flex-shrink:0; }
-.overview { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); flex-shrink:0; border:1px solid #e1e6df; border-radius:10px; background:#fff; margin-bottom:16px; overflow:hidden; }
+.overview { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); flex-shrink:0; border:1px solid #dbe4d2; border-top:3px solid #668444; border-radius:10px; background:#fff; margin-bottom:16px; overflow:hidden; box-shadow:0 3px 12px rgba(67,86,45,.05); }
+.detail-origin-odoo .overview { border-top-color:#7c4c9e; }
 .overview-general, .overview-contact { padding:12px 16px; }
-.overview-contact { border-left:1px solid #e8ece3; background:#fafbf8; }
+.overview-contact { border-left:1px solid #e2e8dc; background:#f8faf5; }
 .overview-heading { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:700; margin-bottom:10px; color:#506342; }
 .overview-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px 16px; }
 .overview-fields .wide-field { grid-column:span 2; }
@@ -389,20 +390,40 @@ async function guardarResponsable() {
 .overview span:not(.q-icon), .overview-reason > span { display:block; color:#808a78; font-size:10px; margin-bottom:2px; }
 .overview strong { display:block; font-size:12px; font-weight:500; line-height:1.4; overflow-wrap:anywhere; }
 .overview small { font-size:10px; color:#86907f; }
-.overview-reason { grid-column:1/-1; display:flex; align-items:baseline; gap:12px; background:#f5f7f0; border-top:1px solid #e6ebdf; padding:9px 16px; font-size:12px; }
+.overview-reason { grid-column:1/-1; display:flex; align-items:baseline; gap:12px; background:#eef3df; border-top:1px solid #dce5cf; padding:9px 16px; font-size:12px; }
+.detail-origin-odoo .overview-reason { background:#f4eff8; border-top-color:#e6dceb; }
 .overview-reason > div { white-space:pre-wrap; max-height:48px; overflow:auto; overflow-wrap:anywhere; flex:1; }
 .detail-main-content :deep(.documents-heading) { min-height:48px; padding:10px 14px; }
+.detail-origin-odoo .detail-main-content :deep(.documents-heading) { background:#f4eff8; border-bottom-color:#e6dceb; }
+.detail-origin-odoo .detail-main-content :deep(.documents-label) { color:#5d416f; }
+.detail-origin-odoo .detail-main-content :deep(.documents-label .q-icon) { color:#7c4c9e; }
+.detail-origin-odoo .detail-main-content :deep(.download-oc) { background:#7c4c9e; }
 .detail-main-content :deep(.q-col-gutter-md) { margin-top:-10px; }
 .detail-main-content :deep(.q-col-gutter-md > div) { padding-top:10px; }
 .detail-main-content :deep(.q-card__section) { font-size:12px; }
 .detail-main-content :deep(.text-caption) { font-size:10px; line-height:1.4; }
 .detail-title { font-size:22px; font-weight:700; letter-spacing:-.5px; }
-.origin-badge, .count-badge { background:#eaf0df; color:#526a39; }
+.origin-badge { min-width:52px; padding:4px 8px; justify-content:center; border-radius:4px; color:#fff; font-size:9px; font-weight:700; letter-spacing:.5px; box-shadow:0 1px 2px rgba(38,51,34,.14); }
+.origin-badge.origin-speed { background:#668444; }
+.origin-badge.origin-odoo { background:#7c4c9e; }
+.count-badge { background:#dfe9d2; color:#48622f; }
 .detail-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.action-primary { background:#526e36; color:white; }
-.incident-detail :deep(.q-card) { border-color:#e1e6df; border-radius:12px; overflow:hidden; box-shadow:0 2px 5px #24332904; }
-.detail-section-title { padding:12px 16px; background:#f5f7f2; color:#3d4d34; border-bottom:1px solid #e4e9df; font-size:13px; font-weight:600; }
-.detail-section-title .q-icon { color:#768664; font-size:18px; }
+.detail-back-btn { color:#536746; background:#edf2e7; }
+.detail-action { min-height:38px; padding:0 13px; border-radius:8px; font-size:12px; }
+.detail-action :deep(.q-btn__content) { flex-wrap:nowrap; gap:6px; white-space:nowrap; }
+.action-start { color:#fff; background:#58773b; }
+.action-reopen { color:#a96819; background:#fffaf1; }
+.action-close { color:#fff; background:#e67854; }
+.action-view-close { color:#b85f42; background:#fff; }
+.action-secondary { color:#586c49; background:#fff; }
+.action-history { color:#64725d; }
+.dialog-cancel-btn { min-width:88px; height:38px; color:#687263; border-radius:7px; }
+.dialog-save-btn { min-width:104px; height:38px; color:#fff; background:#58773b; border-radius:7px; }
+.incident-detail :deep(.q-card) { border-color:#dbe4d2; border-radius:12px; overflow:hidden; box-shadow:0 3px 10px rgba(55,76,42,.05); }
+.detail-section-title { padding:12px 16px; background:#eef3df; color:#354822; border-bottom:1px solid #dce5cf; font-size:13px; font-weight:600; }
+.detail-origin-odoo .detail-section-title { background:#f4eff8; color:#5d416f; border-bottom-color:#e6dceb; }
+.detail-section-title .q-icon { color:#607c3f; font-size:18px; }
+.detail-origin-odoo .detail-section-title .q-icon { color:#7c4c9e; }
 .incident-detail :deep(.text-body2) { overflow-wrap:anywhere; }
 .incident-reason { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.7; max-height:220px; overflow-y:auto; }
 .detail-products { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
@@ -412,12 +433,16 @@ async function guardarResponsable() {
 .product-name { font-size:12px; font-weight:600; line-height:1.5; margin:3px 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .product-meta { color:#798472; font-size:11px; line-height:1.7; }
 .product-amount { text-align:right; font-size:12px; padding-top:3px; font-variant-numeric:tabular-nums; }
-.quantity-badge { display:block; color:#506a36; background:#f1f5e9; border-radius:6px; padding:4px 8px; font-weight:700; margin-bottom:6px; }
+.quantity-badge { display:block; color:#fff; background:#668444; border-radius:6px; padding:4px 8px; font-weight:700; margin-bottom:6px; }
+.detail-origin-odoo .quantity-badge { background:#7c4c9e; }
 .quantity-badge span { font-size:10px; font-weight:400; }
-.detail-total { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#f2f5ec; border-bottom:1px solid #e1e7d8; padding:14px 16px; }
+.detail-total { display:flex; justify-content:space-between; align-items:center; gap:12px; background:#f6f8f1; border-bottom:1px solid #e1e7d8; padding:14px 16px; }
+.detail-origin-odoo .detail-total { background:#faf7fc; border-bottom-color:#e8dfed; }
 .detail-total strong { color:#40592a; font-size:22px; white-space:nowrap; }
 .contact-details { font-size:13px; overflow-wrap:anywhere; }
 .empty-products { padding:40px 20px; text-align:center; color:#8a9582; line-height:2; }
-@media(max-width:900px) { .incident-detail { overflow-y:auto; } .overview { grid-template-columns:1fr; } .overview-contact { border-left:0; border-top:1px solid #e8ece3; } .overview-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .detail-body { flex:none; } .detail-body { display:block; overflow-y:auto; } .detail-main { overflow:hidden; } .detail-main-content { overflow:visible; } .detail-sidebar { overflow:visible; margin-top:16px; } .products-card { flex:none; height:360px; } }
+@container (max-width:1100px) { .overview-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .detail-body { grid-template-columns:minmax(0,1fr) minmax(340px,1fr); } }
+@container (max-width:850px) { .overview { grid-template-columns:1fr; } .overview-contact { border-left:0; border-top:1px solid #e8ece3; } .overview-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .detail-body { flex:none; display:block; overflow-y:auto; } .detail-main { overflow:hidden; } .detail-main-content { overflow:visible; } .detail-sidebar { overflow:visible; margin-top:16px; } .products-card { flex:none; height:360px; } }
+@media(max-width:900px) { .incident-detail { overflow-y:auto; } }
 @media(max-width:599px) { .incident-detail { padding:16px; } .detail-actions { width:100%; } .detail-total { flex-wrap:wrap; } .detail-product { grid-template-columns:minmax(0,1fr) auto; } .product-index { display:none; } }
 </style>

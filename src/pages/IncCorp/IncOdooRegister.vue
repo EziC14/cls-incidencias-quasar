@@ -27,7 +27,7 @@
             <q-input :model-value="snapshot?.seller.code || ''" label="Cód. Vendedor" readonly outlined dense class="col-4" />
             <q-input :model-value="snapshot?.seller.name || ''" label="Vendedor" readonly outlined dense class="col-8" />
             <q-select v-model="form.type" :options="incident.tipos" option-value="IDTIPO" option-label="DESCTIPO" emit-value map-options label="Tipo de incidencia" outlined dense class="col-12 col-sm-4" :disable="busy" :rules="[v=>!!v || 'Seleccione un tipo']" hide-bottom-space />
-            <q-input :model-value="fmtFecha(form.date)" label="Fecha de registro" outlined dense class="col-6 col-sm-4" readonly hint="Se asigna automáticamente" />
+            <q-input :model-value="fmtFecha(form.date)" label="Fecha de registro" outlined dense class="col-6 col-sm-4" readonly />
             <q-select v-model="form.responsible" :options="users" label="Responsable" outlined dense class="col-6 col-sm-4" :disable="busy" :rules="[v=>!!v || 'Seleccione responsable']" hide-bottom-space />
           </q-card-section>
         </q-card>
@@ -88,7 +88,7 @@
             <q-input :model-value="snapshot?.seller.code || ''" label="Cód. Vendedor" readonly outlined dense stack-label class="col-4" />
             <q-input :model-value="snapshot?.seller.name || ''" label="Vendedor" readonly outlined dense stack-label class="col-8" />
             <q-select v-model="form.type" :options="incident.tipos" option-value="IDTIPO" option-label="DESCTIPO" emit-value map-options label="Tipo de incidencia" outlined dense stack-label class="col-12 col-sm-4" :disable="busy" :rules="[v=>!!v || 'Seleccione un tipo']" hide-bottom-space />
-            <q-input :model-value="fmtFecha(form.date)" label="Fecha de registro" outlined dense stack-label class="col-6 col-sm-4" readonly hint="Se asigna automáticamente" />
+            <q-input :model-value="fmtFecha(form.date)" label="Fecha de registro" outlined dense stack-label class="col-6 col-sm-4" readonly />
             <q-select v-model="form.responsible" :options="users" label="Responsable" outlined dense stack-label class="col-6 col-sm-4" :disable="busy" :rules="[v=>!!v || 'Seleccione responsable']" hide-bottom-space />
           </q-card-section>
           <q-separator />
@@ -440,5 +440,24 @@ async function save(){
 @media(max-width:1023px) { .registration-layout { grid-template-columns:1fr; } .search-card,.pick-summary-card,.incident-form-card,.contact-form-card,.reason-evidence-card,.product-column { grid-column:1; } .pick-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .reason-evidence-card { grid-template-columns:1fr 1fr; } }
 @media(max-width:760px) { .lookup-bar { display:block; } .lookup-heading { margin-bottom:10px; } .pick-search-fields { grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; } .pick-search-fields .q-btn { grid-column:1/-1; } .reason-evidence-card,.product-column { grid-template-columns:1fr; } .reason-evidence-card > .reason-title,.reason-evidence-card > .reason-content,.reason-evidence-card > .evidence-heading,.reason-evidence-card > .evidence-content { grid-column:1; grid-row:auto; border-left:0; } .reason-evidence-card > .evidence-heading { border-top:1px solid #e4e9df; } }
 @media(max-width:599px) { .pick-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .pick-fields .wide-field { grid-column:span 2; } .registration-actions { display:grid; grid-template-columns:1fr 1.35fr; } .registration-actions .q-btn,.submit-incident-btn { width:100%; min-width:0; padding:0 8px; } }
+
+/* Superficies limpias: el color queda reservado para acciones y acentos. */
+.atc-page :deep(.q-card),
+.section-title,
+.contact-form-card,
+.contact-form-card > .section-title,
+.reason-evidence-card > .evidence-heading,
+.lookup-bar,
+.empty-state,
+.affected-empty-compact,
+.evidence-dropzone,
+.amount-summary,
+.product-total {
+  background:#fff;
+}
+.atc-page :deep(.q-field--readonly .q-field__control:before),
+.quantity-control :deep(.q-field__control) {
+  background:#fff;
+}
 </style>
 

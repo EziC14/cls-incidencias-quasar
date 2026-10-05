@@ -91,7 +91,13 @@
       </div>
     </aside>
 
-    <q-page-container :style="{ marginLeft: mini ? '60px' : '200px' }">
+    <q-page-container
+      class="app-page-container"
+      :style="{
+        marginLeft: mini ? '60px' : '200px',
+        width: mini ? 'calc(100% - 60px)' : 'calc(100% - 200px)'
+      }"
+    >
       <router-view />
     </q-page-container>
   </q-layout>
@@ -177,6 +183,12 @@ function handleLogout() {
 
   &.expanded
     width: 200px
+
+.app-page-container
+  box-sizing: border-box
+  min-width: 0
+  max-width: 100%
+  transition: margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1), width 0.2s cubic-bezier(0.4, 0, 0.2, 1)
 
 .sidebar-inner
   width: 100%
