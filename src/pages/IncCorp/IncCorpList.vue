@@ -860,16 +860,17 @@ async function executeAnular() {
   box-shadow:0 3px 10px rgba(57,75,43,.045);
   transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;
 }
-.inc-card:has(.origin-odoo) { border-left-color:#7c4c9e !important; }
+.inc-card:has(.origin-odoo) { border-left-color:#d96f4c !important; }
 .inc-card:hover {
   border-color:#aebd9e !important;
   box-shadow:0 7px 18px rgba(55,76,42,.10);
   transform:translateY(-1px);
 }
 .inc-card:has(.q-checkbox__inner--truthy) { border-color:#aac66a !important; background:#f8fbef; }
+.inc-card:has(.origin-odoo):has(.q-checkbox__inner--truthy) { border-color:#e8a28b !important; border-left-color:#d96f4c !important; background:#fff6f2; }
 .incident-card-header { min-height:54px; display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid #dfe6d9; background:#fff; }
 .incident-header-icon { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; border-radius:9px; color:#536f34; background:#eaf0dc; font-size:18px; }
-.inc-card:has(.origin-odoo) .incident-header-icon { color:#6d4687; background:#f0eaf5; }
+.inc-card:has(.origin-odoo) .incident-header-icon { color:#b8583b; background:#fff0e9; }
 .incident-identity { min-width:0; }
 .incident-identity > div { display:flex; align-items:center; gap:8px; }
 .incident-identity strong { color:#2f3e2f; font-size:13px; letter-spacing:.1px; }
@@ -883,7 +884,7 @@ async function executeAnular() {
 .incident-client strong,.incident-client span,.incident-date strong,.incident-date span { display:block; }
 .origin-label { min-width:48px; margin:0; padding:3px 7px; justify-content:center; border-radius:4px; color:#fff; font-size:9px; font-weight:700; letter-spacing:.45px; box-shadow:0 1px 2px rgba(38,51,34,.12); }
 .origin-label.origin-speed { background:#668444; }
-.origin-label.origin-odoo { background:#7c4c9e; }
+.origin-label.origin-odoo { background:#d96f4c; }
 .incident-date span { color:#90998c; font-size:9px; }
 .incident-client strong { overflow:hidden; color:#354438; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .incident-client span { overflow:hidden; margin-top:4px; color:#758071; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }

@@ -10,7 +10,6 @@
           <div class="text-caption text-grey-7">{{ field.label }}</div><div>{{ field.value || 'Pendiente' }}</div>
         </div>
       </div>
-      <div class="text-caption text-grey-7 q-mt-md">La guía y factura faltantes se completan al volver a consultar la incidencia. Los datos ya registrados se conservan.</div>
       <q-banner v-if="downloadError" class="bg-orange-1 q-mt-sm" rounded>
         {{ downloadError }}
         <template #action><q-btn label="Abrir venta en Odoo" flat color="accent" @click="openSale" /></template>
