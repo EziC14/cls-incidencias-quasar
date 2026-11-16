@@ -16,7 +16,8 @@ const routes = [
     children: [
       { path: '', redirect: '/inc-corp/listar' },
       { path: 'inc-corp/registrar', name: 'IncCorpRegister', component: () => import('pages/IncCorp/IncCorpRegister.vue') },
-      { path: 'inc-odoo/registrar', name: 'IncOdooRegister', component: () => import('pages/IncCorp/IncOdooRegister.vue') },
+      { path: 'inc-odoo/registrar', name: 'IncOdooRegister', component: () => import('pages/IncCorp/IncOdooRegister.vue'), meta:{stage:'POSTENTREGA'} },
+      { path: 'inc-odoo/preentrega', name: 'IncOdooPreDelivery', component: () => import('pages/IncCorp/IncOdooRegister.vue'), meta:{stage:'PREENTREGA'} },
       { path: 'inc-corp/listar', name: 'IncCorpList', component: () => import('pages/IncCorp/IncCorpList.vue') },
       { path: 'inc-corp/detalle/:id', name: 'IncCorpDetail', component: () => import('pages/IncCorp/IncCorpDetail.vue') },
       { path: 'inc-corp/resuelto/:id', name: 'IncResuelto', component: () => import('pages/IncCorp/IncResuelto.vue') },
@@ -43,8 +44,8 @@ router.beforeEach((to, from, next) => {
     const { usuario, clave, isAdmin } = JSON.parse(stored)
     const auth = useAuthStore()
     if (!auth.usuario) {
-      auth.usuario = usuario
-      auth.clave = clave
+      auth.usuario = String(usuario || '').toUpperCase()
+      auth.clave = String(clave || '').toUpperCase()
       auth.loggedIn = true
       auth.isAdmin = !!isAdmin
     }

@@ -15,7 +15,7 @@ function buildConnStr(user, password) {
   return `DRIVER={IBM i Access ODBC Driver};SYSTEM=${DB2_SYSTEM};UID=${user};PWD=${password};DefaultLibraries=${DB2_LIBRARY};Naming=0;CCSID=1208;`
 }
 
-const odooIntegration = registerOdoo({ app, ipcMain, safeStorage, dialog, buildConnStr })
+const odooIntegration = registerOdoo({ app, ipcMain, safeStorage, dialog, shell, buildConnStr })
 function trackDb(operation) {
   if (closing) throw new Error('La aplicación se está cerrando.')
   const promise = operation()

@@ -12,13 +12,15 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     async login(usuario, clave) {
-      const data = await window.electronAPI.dbLogin(usuario, clave)
+      const normalizedUser = String(usuario || '').toUpperCase()
+      const normalizedPassword = String(clave || '').toUpperCase()
+      const data = await window.electronAPI.dbLogin(normalizedUser, normalizedPassword)
       if (data.success) {
-        this.usuario = usuario
-        this.clave = clave
+        this.usuario = normalizedUser
+        this.clave = normalizedPassword
         this.loggedIn = true
         await this._checkAdmin()
-        localStorage.setItem('auth', JSON.stringify({ usuario, clave, isAdmin: this.isAdmin }))
+        localStorage.setItem('auth', JSON.stringify({ usuario:normalizedUser, clave:normalizedPassword, isAdmin: this.isAdmin }))
       }
       return data
     },
@@ -44,8 +46,8 @@ export const useAuthStore = defineStore('auth', {
       const stored = localStorage.getItem('auth')
       if (stored) {
         const { usuario, clave, isAdmin } = JSON.parse(stored)
-        this.usuario = usuario
-        this.clave = clave
+        this.usuario = String(usuario || '').toUpperCase()
+        this.clave = String(clave || '').toUpperCase()
         this.loggedIn = true
         this.isAdmin = !!isAdmin
       }

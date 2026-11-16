@@ -1,11 +1,12 @@
 <template>
   <div class="q-pa-lg atc-page">
-    <div class="register-heading q-mb-sm"><div class="text-h6 text-weight-bold">Registro ATC ODOO</div><div class="text-caption text-grey-7">Nuevo registro de incidencia</div></div>
+    <div class="register-heading q-mb-sm"><div class="text-h6 text-weight-bold">{{ pageTitle }}</div><div class="text-caption text-grey-7">{{ pageSubtitle }}</div></div>
     <q-banner v-if="error" class="bg-red-1 text-negative q-mb-sm" rounded role="alert">{{ error }}</q-banner>
+    <q-banner v-if="snapshot?.flow==='VTA_HISTORY'" class="historical-warning q-mb-sm" rounded><q-icon name="mdi-history" class="q-mr-sm" />La venta está {{ snapshot.document?.status?.toLowerCase() }} en Odoo. Se usarán los movimientos y precios históricos conservados en el PICK.</q-banner>
     <q-banner v-if="odoo.status && !odoo.status.ready" class="bg-orange-1 q-mb-sm">El registro no está disponible hasta completar la preparación de la base de incidencias.</q-banner>
     <q-banner v-if="odoo.status && !odoo.status.configured" class="bg-orange-1 q-mb-sm">No se pudo establecer la conexión con Odoo. Contacte al administrador.</q-banner>
     <div class="lookup-bar">
-      <div class="lookup-heading"><q-icon name="mdi-magnify" /><div><strong>Buscar PICK finalizado</strong><span>Ingrese el almacén y correlativo del movimiento</span></div></div>
+      <div class="lookup-heading"><q-icon name="mdi-magnify" /><div><strong>{{ searchTitle }}</strong><span>{{ searchSubtitle }}</span></div></div>
       <div class="pick-search-fields">
         <q-input v-model="warehouse" label="Almacén" maxlength="2" outlined dense stack-label :disable="busy" @keydown.enter.prevent="search" />
         <q-input model-value="PICK" readonly label="Operación" outlined dense stack-label />
@@ -59,11 +60,11 @@
       <div class="col-12 col-md-7 product-column">
         <q-card flat bordered class="product-card available-card q-mb-sm">
           <q-card-section class="section-title products-toolbar"><div><q-icon name="mdi-package-variant" /><span>Items del PICK</span><q-badge class="count-badge">{{ available.length }}</q-badge></div><div class="product-actions-compact"><q-btn label="Seleccionar todos" icon="mdi-checkbox-multiple-marked-outline" flat dense no-caps class="select-all-btn" :disable="busy || !available.length" @click="selectAll" /><q-btn label="Agregar" icon="mdi-plus" unelevated dense no-caps class="primary-action add-products-btn" :disable="busy || !available.some(l=>l.selected)" @click="addSelected" /></div></q-card-section>
-          <div class="product-scroll"><div v-if="!available.length" class="product-empty">{{ snapshot ? 'Todos los productos fueron agregados.' : 'Busque un PICK finalizado para cargar sus productos.' }}</div><q-list separator><q-item v-for="line in available" :key="line.key" tag="label" class="available-product"><q-item-section side><q-checkbox v-model="line.selected" :disable="busy" :aria-label="`Seleccionar ${line.code}`" /></q-item-section><q-item-section><q-item-label class="product-code">{{ line.code }}</q-item-label><q-item-label class="product-name">{{ line.name }}</q-item-label><q-item-label caption>Categoría: {{ line.category }} · Marca: {{ line.brand }}</q-item-label></q-item-section><q-item-section side class="product-values"><strong>{{ line.quantity }} {{ line.unit }}</strong><span>{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }}</span><q-btn v-if="line.purchases?.length || line.untraced" flat round dense size="sm" icon="mdi-information-outline"><q-menu max-width="360px"><div class="q-pa-md"><OdooSupply :line="line" /></div></q-menu></q-btn></q-item-section></q-item></q-list></div>
+          <div class="product-scroll"><div v-if="!available.length" class="product-empty">{{ snapshot ? 'Todos los productos fueron agregados.' : `Busque un PICK ${isPreDelivery ? 'pendiente' : 'finalizado'} para cargar sus productos.` }}</div><q-list separator><q-item v-for="line in available" :key="line.key" tag="label" class="available-product"><q-item-section side><q-checkbox v-model="line.selected" :disable="busy" :aria-label="`Seleccionar ${line.code}`" /></q-item-section><q-item-section><q-item-label class="product-code">{{ line.code }} <q-badge v-if="line.reversed" class="reversed-badge">Venta cancelada</q-badge></q-item-label><q-item-label class="product-name">{{ line.name }}</q-item-label><q-item-label caption>Categoría: {{ line.category }} · Marca: {{ line.brand }}</q-item-label></q-item-section><q-item-section side class="product-values"><strong>{{ line.quantity }} {{ line.unit }}</strong><span>{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }}</span><q-btn v-if="line.purchases?.length || line.untraced" flat round dense size="sm" icon="mdi-information-outline"><q-menu max-width="360px"><div class="q-pa-md"><OdooSupply :line="line" /></div></q-menu></q-btn></q-item-section></q-item></q-list></div>
         </q-card>
         <q-card flat bordered class="product-card selected-card">
           <q-card-section class="section-title"><q-icon name="mdi-clipboard-check-outline" /> Productos Seleccionados ({{ selected.length }})</q-card-section>
-          <div class="product-scroll selected-scroll"><div v-if="!selected.length" class="product-empty">Agregue los artículos que presentan la incidencia.</div><div v-for="(line,index) in selected" :key="line.key" class="selected-product"><div class="selected-index">{{ index+1 }}</div><div class="selected-info"><div class="product-code">{{ line.code }}</div><div class="product-name">{{ line.name }}</div><div class="product-caption">{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }} con impuestos · Movido: {{ line.quantity }} {{ line.unit }}</div></div><div class="selected-quantity"><span>Cantidad afectada</span><q-input v-model.number="line.affected" type="number" min="0.001" :max="line.quantity" step="0.001" outlined dense hide-bottom-space input-class="text-center text-weight-bold" :disable="busy" :rules="[v=>Number(v)>0 && Number(v)<=line.quantity || `Máx. ${line.quantity}`]" /><small>Máx. {{ line.quantity }}</small></div><q-btn flat round dense icon="mdi-trash-can-outline" class="remove-product" :disable="busy" :aria-label="`Quitar ${line.code}`" @click="line.added=false;line.selected=false" /></div></div>
+          <div class="product-scroll selected-scroll"><div v-if="!selected.length" class="product-empty">Agregue los artículos que presentan la incidencia.</div><div v-for="(line,index) in selected" :key="line.key" class="selected-product"><div class="selected-index">{{ index+1 }}</div><div class="selected-info"><div class="product-code">{{ line.code }} <q-badge v-if="line.reversed" class="reversed-badge">Venta cancelada</q-badge></div><div class="product-name">{{ line.name }}</div><div class="product-caption">{{ snapshot?.currency }} {{ fmtMoney(line.unitPrice) }} con impuestos · {{ isPreDelivery ? 'Previsto' : 'Movido' }}: {{ line.quantity }} {{ line.unit }}</div></div><div class="selected-quantity"><span>Cantidad afectada</span><q-input v-model.number="line.affected" type="number" min="0.001" :max="line.quantity" step="0.001" outlined dense hide-bottom-space input-class="text-center text-weight-bold" :disable="busy" :rules="[v=>Number(v)>0 && Number(v)<=line.quantity || `Máx. ${line.quantity}`]" /><small>Máx. {{ line.quantity }}</small></div><q-btn flat round dense icon="mdi-trash-can-outline" class="remove-product" :disable="busy" :aria-label="`Quitar ${line.code}`" @click="line.added=false;line.selected=false" /></div></div>
           <q-card-section class="product-total"><div><strong>Total de la incidencia</strong><span>{{ selected.length }} producto{{ selected.length===1?'':'s' }} · Incluye impuestos</span></div><div>{{ snapshot?.currency || '' }} {{ fmtMoney(total) }}</div></q-card-section>
         </q-card>
         <div class="registration-actions"><q-btn label="Nuevo registro" icon="mdi-refresh" outline no-caps class="new-record-btn" :disable="busy" @click="clear" /><q-btn type="submit" label="Registrar incidencia" icon="mdi-check" unelevated no-caps class="primary-action submit-incident-btn" :loading="saving" :disable="searching || !odoo.status?.ready || !selected.length" /></div>
@@ -173,15 +174,21 @@
 </template>
 -->
 <script setup>
-import { ref,reactive,computed,onMounted } from 'vue'
+import { ref,reactive,computed,onMounted,watch } from 'vue'
 import { date,useQuasar } from 'quasar'
-import { useRouter } from 'vue-router'
+import { useRouter,useRoute } from 'vue-router'
 import { useAuthStore } from 'stores/auth'
 import { useIncidentStore } from 'stores/incident'
 import { useOdooStore } from 'stores/odoo'
 import OdooSupply from 'src/components/OdooSupply.vue'
 import { fmtMoney,fmtFecha } from 'src/helpers/format'
-const auth=useAuthStore(),incident=useIncidentStore(),odoo=useOdooStore(),router=useRouter(),$q=useQuasar()
+const auth=useAuthStore(),incident=useIncidentStore(),odoo=useOdooStore(),router=useRouter(),route=useRoute(),$q=useQuasar()
+const stage=computed(()=>route.meta.stage==='PREENTREGA'?'PREENTREGA':'POSTENTREGA')
+const isPreDelivery=computed(()=>stage.value==='PREENTREGA')
+const pageTitle=computed(()=>isPreDelivery.value?'Registro ATC Preentrega':'Registro ATC Postentrega')
+const pageSubtitle=computed(()=>isPreDelivery.value?'Incidencias antes de la entrega al cliente':'Incidencias después de la entrega al cliente')
+const searchTitle=computed(()=>isPreDelivery.value?'Buscar PICK pendiente':'Buscar PICK finalizado')
+const searchSubtitle=computed(()=>isPreDelivery.value?'PICK en preparación, listo o cancelado antes de la entrega':'Ingrese el almacén y correlativo del movimiento finalizado')
 const warehouse=ref('03'),number=ref(''),snapshot=ref(null),token=ref(''),lines=ref([]),error=ref(''),evidenceFiles=ref([])
 const searching=ref(false),saving=ref(false),busy=computed(()=>searching.value || saving.value)
 const initial=()=>({requestKey:crypto.randomUUID(),date:date.formatDate(Date.now(),'YYYY-MM-DD'),type:null,responsible:auth.usuario,reason:'',contact:{name:'',phone:'',email:'',address:''}})
@@ -193,6 +200,26 @@ const total=computed(()=>selected.value.reduce((sum,l)=>sum+Math.round(Number(l.
 const documentFields=computed(()=>{
   const s=snapshot.value
   if(!s)return []
+  if(s.flow==='PREDELIVERY')return [
+    {label:'Cliente',value:s.customer.name},{label:'Cód. Cliente',value:s.customer.code},{label:'RUC',value:s.customer.ruc},
+    {label:'Venta',value:s.sale.name},{label:'Estado venta',value:s.sale.state},{label:'PICK',value:s.pick.name},
+    {label:'Estado PICK',value:s.pick.state},{label:'Entrega',value:s.out.name},{label:'Nro OC',value:s.oc.number},
+    {label:'Confirmación venta',value:fmtFecha(s.oc.date)},{label:'Monto total OC',value:`${s.currency} ${fmtMoney(s.oc.total)}`}
+  ]
+  if(s.flow==='REA')return [
+    {label:'Destino',value:s.customer.name},{label:'Almacén destino',value:s.customer.code},{label:'RUC',value:s.customer.ruc},
+    {label:'Documento REA',value:s.document?.name||s.sale.name},{label:'PICK',value:s.pick.name},{label:'PACK / INT',value:s.out.name},
+    {label:'Fecha programada',value:fmtFecha(s.oc.date)},{label:'Fecha de traslado',value:fmtFecha(s.transfer?.date)},
+    {label:'Ubicación destino',value:s.transfer?.destination},{label:'GR',value:s.guide.number||'Sin GR relacionada'},
+    {label:'Fecha GR',value:(s.guide.documentDate||s.guide.date)?fmtFecha(s.guide.documentDate||s.guide.date):''},{label:'Factura',value:s.invoice.number||'Sin factura relacionada'},
+    {label:'Fecha factura',value:s.invoice.date?fmtFecha(s.invoice.date):''}
+  ]
+  if(s.flow==='VTA_HISTORY')return [
+    {label:'Cliente',value:s.customer.name},{label:'Cód. Cliente',value:s.customer.code},{label:'RUC',value:s.customer.ruc},
+    {label:`Venta ${String(s.document?.status||'histórica').toLowerCase()}`,value:s.sale.name},{label:'PICK',value:s.pick.name},{label:'Entrega',value:s.out.name},
+    {label:'Guía',value:s.guide.number},{label:'Estado guía',value:s.guide.status},{label:'Fecha entrega',value:s.guide.date},
+    {label:'Factura',value:s.invoice.number||'Sin factura'}
+  ]
   return [
     {label:'Cliente',value:s.customer.name},{label:'Cód. Cliente',value:s.customer.code},{label:'RUC',value:s.customer.ruc},{label:'Venta',value:s.sale.name},
     {label:'PICK',value:s.pick.name},{label:'Entrega',value:s.out.name},{label:'Nro OC',value:s.oc.number},
@@ -205,6 +232,7 @@ const documentFields=computed(()=>{
 const compactDocumentFields=computed(()=>documentFields.value.filter(field=>!['PICK'].includes(field.label)))
 onMounted(async()=>{try{await Promise.all([odoo.loadStatus(),incident.loadTipos(),incident.loadUsuarios()])}catch(e){error.value=e.message}})
 function clear(){snapshot.value=null;token.value='';lines.value=[];evidenceFiles.value=[];error.value='';Object.assign(form,initial())}
+watch(stage,()=>clear())
 function onEvidenceRejected(){ $q.notify({type:'warning',message:'Solo se admiten hasta 5 imágenes, PDF o videos MP4.'}) }
 function evidenceType(file){
   if(file.type)return file.type.toLowerCase()
@@ -225,7 +253,7 @@ async function search(){
   if(busy.value)return
   searching.value=true;clear()
   try{
-    const result=await odoo.search({warehouse:warehouse.value,number:number.value})
+    const result=await odoo.search({warehouse:warehouse.value,number:number.value,stage:stage.value})
     snapshot.value=result.snapshot;token.value=result.token
     lines.value=result.snapshot.lines.map(l=>({...l,selected:false,added:false,affected:l.quantity}))
     // Each incident has its own contact, entered manually even when reusing a PICK.
@@ -250,6 +278,7 @@ async function save(){
 </script>
 <style scoped>
 .atc-page { max-width:1400px; margin:auto; min-height:calc(100vh - 120px); color:#26322c; }
+.historical-warning { color:#82452f; background:#fff2ec; border:1px solid #f1cabb; }
 .page-heading h1 { font-size:22px; line-height:1.2; font-weight:700; margin:0 0 3px; letter-spacing:-.4px; }
 .page-heading p { color:#69756e; font-size:13px; margin:0; }
 .page-heading .text-overline { font-size:9px; letter-spacing:1.4px; line-height:1.7; }
@@ -569,6 +598,16 @@ async function save(){
 .submit-incident-btn {
   min-height:42px;
   box-shadow:0 4px 12px rgba(69,94,46,.24);
+}
+.reversed-badge {
+  margin-left:6px;
+  padding:3px 7px;
+  border-radius:8px;
+  color:#98462f;
+  background:#ffebe4;
+  font-size:10px;
+  font-weight:700;
+  vertical-align:middle;
 }
 </style>
 

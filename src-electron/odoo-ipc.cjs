@@ -5,20 +5,20 @@ const { randomUUID } = require('crypto')
 const source = require('./odoo-source.cjs')
 const persistence = require('./odoo-persistence.cjs')
 
-function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
+function registerOdoo({ app,ipcMain,safeStorage,dialog,shell,buildConnStr }) {
   const tickets=new Map()
   const senders=new Set()
   const pending=new Set()
   let stopping=false
   const settingsFile=()=>path.join(app.getPath('userData'),'odoo-connection.json')
   async function config() {
-    let data={dsn:'ODOO',database:'lasirena000',user:'consulta'}
+    let data={host:'192.168.1.118',port:5432,database:'lasirena000',user:'consulta'}
     try { data={...data,...JSON.parse(await fs.readFile(settingsFile(),'utf8'))} } catch(e) { if(e.code!=='ENOENT') throw new Error('No se pudo leer la configuración Odoo.') }
     const password=process.env.ODOO_DB_PASSWORD || (data.secret ? safeStorage.decryptString(Buffer.from(data.secret,'base64')) : '')
     if(process.env.ODOO_DB_PASSWORD && !data.secret && safeStorage.isEncryptionAvailable()) {
       await fs.writeFile(settingsFile(),JSON.stringify({...data,secret:safeStorage.encryptString(password).toString('base64')}),'utf8')
     }
-    return {dsn:data.dsn,database:data.database,user:data.user,password}
+    return {host:data.host || '192.168.1.118',port:Number(data.port || 5432),database:data.database,user:data.user,password}
   }
   async function db(auth,fn) {
     if (!auth?.usuario || !auth?.clave) throw new Error('Inicie sesión en incidencias.')
@@ -26,6 +26,18 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
     try {return await fn(c)} finally {await c.close()}
   }
   async function authorize(auth) { await db(auth,c=>c.query('SELECT 1 FROM SYSIBM.SYSDUMMY1')) }
+  async function enrichHistoricalCustomer(auth,snapshot) {
+    if(snapshot.flow!=='VTA_HISTORY'||snapshot.customer.code||!snapshot.customer.ruc)return snapshot
+    return db(auth,async c=>{
+      const ruc=String(snapshot.customer.ruc).trim()
+      const rows=await c.query(`SELECT TRIM(C.CLICVE) AS CODE,TRIM(C.CLINOM) AS CUSTOMER,TRIM(C.CLIVEN) AS SELLER_CODE,
+        TRIM(V.AGENOM) AS SELLER_NAME FROM SPEED400CS.TCLIE C LEFT JOIN SPEED400CS.TAGEN V ON V.AGECVE=C.CLIVEN
+        WHERE TRIM(C.CLIRUC)=? OR TRIM(C.CLNIDE)=? ORDER BY CASE WHEN TRIM(C.CLIRUC)=? THEN 0 ELSE 1 END FETCH FIRST 1 ROW ONLY`,[ruc,ruc,ruc])
+      if(!rows[0])throw new Error(`La venta está ${String(snapshot.document?.status||'histórica').toLowerCase()} y no se encontró en SPEED un cliente con RUC ${ruc}.`)
+      return {...snapshot,customer:{...snapshot.customer,code:rows[0].CODE,name:snapshot.customer.name||rows[0].CUSTOMER},
+        seller:{code:rows[0].SELLER_CODE||'',name:rows[0].SELLER_NAME||snapshot.seller.name}}
+    })
+  }
   function ticketFor(event,token) {
     const t=tickets.get(token)
     if(!t || t.sender!==event.sender.id || Date.now()-t.created>30*60*1000) throw new Error('La búsqueda venció. Vuelva a buscar el PICK.')
@@ -45,8 +57,8 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
   }
   handle('status',async(_,{auth})=>db(auth,async c=>{
     let cfg
-    try { cfg=await config() } catch { cfg={dsn:'ODOO',database:'lasirena000',user:'consulta',password:''} }
-    return {ready:await persistence.schemaReady(c),configured:!!cfg.password,dsn:cfg.dsn,database:cfg.database,user:cfg.user}
+    try { cfg=await config() } catch { cfg={host:'192.168.1.118',port:5432,database:'lasirena000',user:'consulta',password:''} }
+    return {ready:await persistence.schemaReady(c),configured:!!cfg.password,host:cfg.host,port:cfg.port,database:cfg.database,user:cfg.user}
   }))
   handle('configure',async(_,{auth,settings})=>{
     await db(auth,async c=>{
@@ -54,14 +66,14 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
       if(!Number(rows[0].N)) throw new Error('Solo un administrador puede configurar la conexión.')
     })
     if(!safeStorage.isEncryptionAvailable()) throw new Error('Windows no permite guardar la contraseña cifrada.')
-    const cfg={dsn:settings.dsn,database:settings.database,user:settings.user,password:settings.password}
+    const cfg={host:settings.host || '192.168.1.118',port:Number(settings.port || 5432),database:settings.database,user:settings.user,password:settings.password}
     await source.withOdoo(cfg,c=>c.query('SELECT 1'))
-    await fs.writeFile(settingsFile(),JSON.stringify({dsn:cfg.dsn,database:cfg.database,user:cfg.user,secret:safeStorage.encryptString(cfg.password).toString('base64')}),'utf8')
+    await fs.writeFile(settingsFile(),JSON.stringify({host:cfg.host,port:cfg.port,database:cfg.database,user:cfg.user,secret:safeStorage.encryptString(cfg.password).toString('base64')}),'utf8')
     return {ok:true}
   })
   handle('search',async(event,{auth,search})=>{
     await authorize(auth)
-    const snapshot=await source.getPicking(await config(),search)
+    const snapshot=await enrichHistoricalCustomer(auth,await source.getPicking(await config(),search))
     for(const [key,t] of tickets) if(Date.now()-t.created>30*60*1000 || t.sender===event.sender.id) tickets.delete(key)
     const token=randomUUID()
     tickets.set(token,{snapshot,sender:event.sender.id,created:Date.now()})
@@ -75,7 +87,7 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
   handle('save',async(event,{auth,token,input})=>{
     await authorize(auth)
     const t=ticketFor(event,token)
-    const fresh=await source.getPicking(await config(),{id:t.snapshot.pick.id})
+    const fresh=await source.getPicking(await config(),{id:t.snapshot.pick.id,stage:t.snapshot.stage||'POSTENTREGA'})
     if(JSON.stringify(fresh.lines)!==JSON.stringify(t.snapshot.lines) || fresh.sale.id!==t.snapshot.sale.id) throw new Error('Los datos del PICK cambiaron. Vuelva a buscarlo antes de registrar.')
     return db(auth,c=>persistence.saveIncident(c,input,t.snapshot,auth.usuario))
   })
@@ -84,11 +96,21 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
     const saved=await db(auth,c=>persistence.readSnapshot(c,Number(id)))
     if(!saved) return {snapshot:null}
     const evidence=await db(auth,c=>persistence.listEvidence(c,Number(id)))
+    if(saved.flow==='VTA_HISTORY') return {snapshot:saved,evidence}
     if(saved.guide.number && saved.guide.date && saved.invoice.number && saved.invoice.date && saved.attachment) return {snapshot:saved,evidence}
     try {
       const docs=await source.refreshDocuments(await config(),saved)
       return {snapshot:await db(auth,c=>persistence.completeDocuments(c,Number(id),docs)),evidence}
     } catch { return {snapshot:saved,evidence,warning:'Se muestran los datos guardados; no se pudieron completar los documentos desde Odoo.'} }
+  })
+  handle('evidence-list',async(_,{auth,id})=>{
+    if(!Number.isSafeInteger(Number(id)) || Number(id)<=0) throw new Error('Incidencia inválida.')
+    return db(auth,c=>persistence.listEvidence(c,Number(id)))
+  })
+  handle('evidence-add',async(_,{auth,id,evidence})=>db(auth,c=>persistence.addEvidence(c,id,evidence,auth.usuario)))
+  handle('evidence-delete',async(_,{auth,id,evidenceId})=>db(auth,c=>persistence.deleteEvidence(c,id,evidenceId,auth.usuario)))
+  handle('incident-close',async(_,{auth,input})=>{
+    return db(auth,c=>persistence.closeIncident(c,input,auth.usuario))
   })
   handle('evidence-download',async(_,{auth,id,evidenceId})=>{
     const file=await db(auth,c=>persistence.readEvidence(c,Number(id),Number(evidenceId)))
@@ -96,6 +118,20 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,buildConnStr }) {
     const result=await dialog.showSaveDialog({title:'Guardar evidencia',defaultPath:path.basename(file.FILE_NAME).replace(/[<>:"/\\|?*]/g,'_')})
     if(result.canceled) return {canceled:true}
     await fs.writeFile(result.filePath,Buffer.isBuffer(file.CONTENT)?file.CONTENT:Buffer.from(file.CONTENT))
+    return {ok:true}
+  })
+  handle('evidence-open',async(_,{auth,id,evidenceId})=>{
+    const incidentId=Number(id),fileId=Number(evidenceId)
+    if(!Number.isSafeInteger(incidentId)||incidentId<=0||!Number.isSafeInteger(fileId)||fileId<=0) throw new Error('Adjunto inválido.')
+    const file=await db(auth,c=>persistence.readEvidence(c,incidentId,fileId))
+    if(!file) throw new Error('No se encontró el adjunto solicitado.')
+    const safeName=path.basename(file.FILE_NAME).replace(/[<>:"/\\|?*\x00-\x1F]/g,'_') || `adjunto-${fileId}`
+    const previewDir=path.join(app.getPath('temp'),'incidencias-cls-preview')
+    await fs.mkdir(previewDir,{recursive:true})
+    const previewPath=path.join(previewDir,`${incidentId}-${fileId}-${safeName}`)
+    await fs.writeFile(previewPath,Buffer.isBuffer(file.CONTENT)?file.CONTENT:Buffer.from(file.CONTENT))
+    const error=await shell.openPath(previewPath)
+    if(error) throw new Error(`Windows no pudo abrir el adjunto: ${error}`)
     return {ok:true}
   })
   handle('download',async(event,{auth,token,id})=>{

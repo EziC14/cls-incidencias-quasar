@@ -1,8 +1,8 @@
 <template>
   <q-card flat bordered class="q-mb-md">
     <q-card-section class="documents-heading">
-      <div><div class="documents-label"><q-icon name="mdi-file-document-outline" /> Documentos de la venta</div><div class="documents-pick">{{ snapshot.pick.name }}</div></div>
-      <q-btn v-if="incidentId" label="Descargar OC" icon="mdi-download" unelevated no-caps class="download-oc" :disable="!snapshot.attachment" :loading="downloading" @click="download"><q-tooltip v-if="!snapshot.attachment">La venta todavía no tiene una OC adjunta</q-tooltip></q-btn>
+      <div><div class="documents-label"><q-icon name="mdi-file-document-outline" /> {{ heading }}</div><div class="documents-pick">{{ snapshot.pick.name }}</div></div>
+      <q-btn v-if="incidentId && snapshot.flow!=='REA' && snapshot.sale.id" label="Descargar OC" icon="mdi-download" unelevated no-caps class="download-oc" :disable="!snapshot.attachment" :loading="downloading" @click="download"><q-tooltip v-if="!snapshot.attachment">La venta todavía no tiene una OC adjunta</q-tooltip></q-btn>
     </q-card-section>
     <q-card-section>
       <div class="row q-col-gutter-md">
@@ -24,8 +24,23 @@ import { useOdooStore } from 'stores/odoo'
 import { fmtFecha,fmtMoney } from 'src/helpers/format'
 const props=defineProps({snapshot:{type:Object,required:true},incidentId:[String,Number]})
 const store=useOdooStore(),downloading=ref(false),downloadError=ref('')
+const heading=computed(()=>props.snapshot.flow==='REA'?'Documentos del traslado':props.snapshot.flow==='VTA_HISTORY'?'Documentos históricos de la entrega':'Documentos de la venta')
 const fields=computed(()=>{
   const s=props.snapshot
+  if(s.flow==='REA')return [
+    {label:'Documento REA',value:s.document?.name||s.sale.name},{label:'PICK',value:s.pick.name},
+    {label:'Movimiento final',value:s.transfer?.name||s.out.name},{label:'Destino',value:s.customer.name},
+    {label:'Almacén destino',value:s.transfer?.destination},{label:'Fecha programada',value:fmtFecha(s.oc.date)},
+    {label:'Fecha de traslado',value:fmtFecha(s.transfer?.date)},{label:'RUC',value:s.customer.ruc},
+    {label:'GR',value:s.guide.number||'Sin GR relacionada'},{label:'Fecha GR',value:(s.guide.documentDate||s.guide.date)?fmtFecha(s.guide.documentDate||s.guide.date):''},
+    {label:'Factura',value:s.invoice.number||'Sin factura relacionada'},{label:'Fecha factura',value:s.invoice.date?fmtFecha(s.invoice.date):''}
+  ]
+  if(s.flow==='VTA_HISTORY')return [
+    {label:`Venta ${String(s.document?.status||'histórica').toLowerCase()}`,value:s.sale.name},{label:'PICK',value:s.pick.name},{label:'Entrega',value:s.out.name},
+    {label:'Cliente',value:s.customer.name},{label:'RUC',value:s.customer.ruc},{label:'Guía',value:s.guide.number},
+    {label:'Estado de la guía',value:s.guide.status},{label:'Fecha de entrega',value:fmtFecha(s.guide.date)},
+    {label:'Factura',value:s.invoice.number||'Sin factura'}
+  ]
   return [
     {label:'Venta',value:s.sale.name},{label:'Entrega',value:s.out.name},{label:'RUC',value:s.customer.ruc},
     {label:'OC del cliente',value:s.oc.number},
@@ -36,7 +51,7 @@ const fields=computed(()=>{
   ]
 })
 async function download(){downloading.value=true;downloadError.value='';try{await store.download({id:Number(props.incidentId)})}catch(e){downloadError.value=e.message}finally{downloading.value=false}}
-function openSale(){openURL(`https://erp.lasirena.com.pe/web#id=${Number(props.snapshot.sale.id)}&model=sale.order&view_type=form`)}
+function openSale(){if(props.snapshot.sale?.id)openURL(`https://erp.lasirena.com.pe/web#id=${Number(props.snapshot.sale.id)}&model=sale.order&view_type=form`)}
 </script>
 
 

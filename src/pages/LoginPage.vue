@@ -10,10 +10,10 @@
       </div>
 
       <q-form @submit="handleLogin" class="login-form">
-        <q-input v-model="usuario" label="Usuario" outlined dark class="login-input" hide-bottom-space autofocus />
-        <q-input v-model="clave" label="Contraseña" outlined dark class="login-input" hide-bottom-space :type="showPwd ? 'text' : 'password'">
+        <q-input v-model="usuario" label="Usuario" outlined dark class="login-input uppercase-input" hide-bottom-space autofocus autocomplete="username" />
+        <q-input v-model="clave" label="Contraseña" outlined dark class="login-input uppercase-input" hide-bottom-space :type="showPwd ? 'text' : 'password'" autocomplete="current-password" @keydown.enter.prevent="handleLogin">
           <template v-slot:append>
-            <q-btn flat dense round :icon="showPwd ? 'mdi-eye-outline' : 'mdi-eye-off-outline'" size="sm" class="text-grey-5" @click="showPwd = !showPwd" />
+            <q-btn flat dense round :icon="showPwd ? 'mdi-eye-outline' : 'mdi-eye-off-outline'" size="sm" class="text-grey-5" tabindex="-1" @click="showPwd = !showPwd" />
           </template>
         </q-input>
 
@@ -26,20 +26,28 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from 'stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
-const usuario = ref('')
-const clave = ref('')
+const usuarioValue = ref('')
+const claveValue = ref('')
+const uppercaseModel = value => computed({
+  get:()=>value.value,
+  set:newValue=>{value.value=String(newValue||'').toUpperCase()}
+})
+const usuario = uppercaseModel(usuarioValue)
+const clave = uppercaseModel(claveValue)
 const loading = ref(false)
 const error = ref('')
 const showPwd = ref(false)
 
 async function handleLogin() {
-  if (!usuario.value || !clave.value) return
+  if (loading.value || !usuario.value || !clave.value) return
+  usuario.value=usuario.value.toUpperCase()
+  clave.value=clave.value.toUpperCase()
   loading.value = true
   error.value = ''
   try {
@@ -122,6 +130,8 @@ async function handleLogin() {
     font-size: 14px;
   }
 }
+
+.uppercase-input :deep(.q-field__native) { text-transform: uppercase; }
 
 .login-btn {
   height: 48px;

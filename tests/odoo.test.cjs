@@ -1,7 +1,8 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {pickingName,validateRegistration,fillDocuments,requestKey}=require('../src-electron/odoo-domain.cjs')
-const {saveIncident}=require('../src-electron/odoo-persistence.cjs')
+const {saveIncident,readEvidence}=require('../src-electron/odoo-persistence.cjs')
+const {unitPriceWithTaxes}=require('../src-electron/odoo-source.cjs')
 const snapshot={pick:{id:13,name:'03/PICK/00005'},customer:{code:'03208244',name:'Cliente',ruc:'20538428524'},seller:{code:'158',name:'Vendedor'},
   currency:'USD',oc:{number:'OC1'},guide:{number:'',date:''},invoice:{number:'',date:''},
   lines:[{key:'22:1:1',code:'P1',quantity:10,unitPrice:118,brand:'Marca',category:'Categoría completa',unit:'Pieza',purchases:[]}]}
@@ -11,10 +12,28 @@ test('cantidad parcial calcula importe con impuestos, sin cambiar total OC',()=>
 test('rechaza cantidades cero, negativas, excesivas, NaN y más de tres decimales',()=>{for(const q of [0,-1,11,NaN,Infinity,0.0001]){const v=input();v.lines[0].quantity=q;assert.throws(()=>validateRegistration(v,snapshot))}})
 test('rechaza producto ajeno y duplicado',()=>{const v=input();v.lines.push({...v.lines[0]});assert.throws(()=>validateRegistration(v,snapshot));v.lines=[{key:'other',quantity:1}];assert.throws(()=>validateRegistration(v,snapshot))})
 test('rechaza fecha imposible y contacto truncado',()=>{const v=input();v.date='2026-02-30';assert.throws(()=>validateRegistration(v,snapshot));v.date='2026-09-24';v.contact.name='x'.repeat(151);assert.throws(()=>validateRegistration(v,snapshot))})
-test('valida evidencias permitidas y sus límites',()=>{const v=input();v.evidence=[{name:'foto.png',type:'image/png',data:Buffer.from('png')},{name:'video.mp4',type:'video/mp4',data:Buffer.from('mp4')}];assert.equal(validateRegistration(v,snapshot).evidence.length,2);v.evidence[0].type='application/x-msdownload';assert.throws(()=>validateRegistration(v,snapshot),/video MP4/)})
+test('acepta documentos y correos, y rechaza archivos ejecutables',()=>{const v=input();v.evidence=[{name:'correo.msg',type:'application/vnd.ms-outlook',data:Buffer.from('msg')},{name:'mensaje.eml',type:'',data:Buffer.from('eml')}];const accepted=validateRegistration(v,snapshot).evidence;assert.equal(accepted.length,2);assert.equal(accepted[1].type,'application/octet-stream');v.evidence=[{name:'programa.exe',type:'application/octet-stream',data:Buffer.from('exe')}];assert.throws(()=>validateRegistration(v,snapshot),/formato seguro/)})
 test('documentos faltantes se completan; datos de registro permanecen',()=>{const fresh={guide:{number:'G1',date:'2026-09-24'},invoice:{number:'F1',date:'2026-09-24'},attachment:{id:1},lines:[]};const result=fillDocuments(snapshot,fresh);assert.equal(result.guide.number,'G1');assert.deepEqual(result.lines,snapshot.lines);assert.equal(snapshot.guide.number,'')})
 test('nunca sustituye documentos existentes ni mezcla fechas de otro documento',()=>{const saved={...snapshot,guide:{number:'G1',date:''},attachment:{id:1}};const result=fillDocuments(saved,{guide:{number:'G2',date:'2026-09-24'},attachment:{id:2}});assert.equal(result.guide.number,'G1');assert.equal(result.guide.date,'');assert.equal(result.attachment.id,1)})
 test('completa fecha únicamente para el mismo documento',()=>{const result=fillDocuments({...snapshot,invoice:{number:'F1',date:''}},{invoice:{number:'F1',date:'2026-09-24'}});assert.equal(result.invoice.date,'2026-09-24')})
+test('recupera el precio con impuestos de una línea anulada después del movimiento',()=>{
+  const price=unitPriceWithTaxes({sale_qty:0,price_total:0,price_unit:2.69,discount:0,excluded_percent_tax:18,excluded_fixed_tax:0,unsupported_taxes:0,sale_unit_factor:1,unit_factor:1})
+  assert.equal(price,3.1742)
+})
+test('mantiene el cálculo normal para líneas de venta vigentes',()=>{
+  const price=unitPriceWithTaxes({sale_qty:2,price_total:23.6,sale_unit_factor:1,unit_factor:1})
+  assert.equal(price,11.8)
+})
+test('reconstruye imágenes desde texto hexadecimal sin devolver BLOB al driver',async()=>{
+  const original=Buffer.alloc(13001);for(let i=0;i<original.length;i++)original[i]=i%256
+  const c={async query(sql){
+    if(sql.includes('FILE_NAME'))return [{FILE_NAME:'imagen.png',MIME_TYPE:'image/png',FILE_SIZE:original.length}]
+    assert.match(sql,/HEX\(CAST\(SUBSTR/)
+    return [{POS:1,CHUNK_HEX:original.subarray(0,12000).toString('hex').toUpperCase()},{POS:12001,CHUNK_HEX:original.subarray(12000).toString('hex').toUpperCase()}]
+  }}
+  const file=await readEvidence(c,7929,1)
+  assert.equal(file.MIME_TYPE,'image/png');assert.deepEqual(file.CONTENT,original)
+})
 
 function db({failDetail=false,duplicate=false}={}) {
   const log=[]
@@ -23,7 +42,7 @@ function db({failDetail=false,duplicate=false}={}) {
     async beginTransaction(){log.push('begin')},async commit(){log.push('commit')},async rollback(){log.push('rollback')},
     async query(sql,params=[]){
       assert.equal((sql.match(/\?/g)||[]).length,params.length,`Número de parámetros: ${sql}`)
-      if(sql.includes('QSYS2.SYSCOLUMNS'))return [{COLUMN_NAME:'ORIGIN'},{COLUMN_NAME:'SNAPSHOT'},{COLUMN_NAME:'CONTENT'}]
+      if(sql.includes('QSYS2.SYSCOLUMNS'))return [{COLUMN_NAME:'ORIGIN'},{COLUMN_NAME:'SNAPSHOT'},{COLUMN_NAME:'STAGE'},{COLUMN_NAME:'CONTENT'}]
       if(sql.includes('WHERE O.REQUEST_KEY'))return duplicate?[{ID:42}]:[]
       if(sql.includes('SELECT IDTIPO'))return [{IDTIPO:1}]
       if(sql.includes('IDENTITY_VAL_LOCAL'))return [{ID:43}]

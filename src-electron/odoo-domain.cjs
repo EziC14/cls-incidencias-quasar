@@ -13,6 +13,31 @@ function text(value, max, label) {
   return s
 }
 
+function validateEvidence(rawEvidence) {
+  const files = Array.isArray(rawEvidence) ? rawEvidence : []
+  if (files.length > 5) throw new Error('Puede adjuntar como máximo 5 evidencias.')
+  let total = 0
+  const blockedExtensions = new Set([
+    'exe','com','bat','cmd','msi','msp','scr','pif','cpl','jar','ps1','psm1','vbs','vbe',
+    'js','jse','wsf','wsh','hta','reg','lnk','scf','sh','bash','apk','app','dmg','iso'
+  ])
+  const evidence = files.map(file => {
+    const name = text(file?.name, 200, 'Nombre de evidencia')
+    const type = text(file?.type || 'application/octet-stream', 100, 'Tipo de evidencia').toLowerCase()
+    const data = Buffer.from(file?.data || [])
+    if (!name || /[\\/\x00-\x1f]/.test(name)) throw new Error('El nombre de una evidencia no es válido.')
+    const extension = name.includes('.') ? name.split('.').pop().toLowerCase() : ''
+    if (!extension || blockedExtensions.has(extension)) throw new Error(`El archivo ${name} no tiene un formato seguro para adjuntar.`)
+    const isVideo = type.startsWith('video/') || ['mp4','mov','avi','mkv','webm','wmv','m4v'].includes(extension)
+    const maxSize = isVideo ? 25*1024*1024 : 10*1024*1024
+    if (!data.length || data.length > maxSize) throw new Error(`El archivo ${name} debe pesar como máximo ${isVideo ? 25 : 10} MB.`)
+    total += data.length
+    return {name,type,size:data.length,data}
+  })
+  if (total > 50*1024*1024) throw new Error('Las evidencias no pueden superar 50 MB en total.')
+  return evidence
+}
+
 function validateRegistration(input, snapshot) {
   if (!/^[0-9a-f-]{36}$/i.test(input.requestKey || '')) throw new Error('Identificador de registro inválido.')
   const date = String(input.date || '')
@@ -27,22 +52,7 @@ function validateRegistration(input, snapshot) {
     email: text(input.contact?.email, 80, 'Correo'),
     address: text(input.contact?.address, 150, 'Dirección')
   }
-  const rawEvidence = Array.isArray(input.evidence) ? input.evidence : []
-  if (rawEvidence.length > 5) throw new Error('Puede adjuntar como máximo 5 evidencias.')
-  let evidenceTotal = 0
-  const allowedTypes = new Set(['application/pdf','image/jpeg','image/png','image/webp','video/mp4'])
-  const evidence = rawEvidence.map(file => {
-    const name = text(file?.name, 200, 'Nombre de evidencia')
-    const type = text(file?.type, 100, 'Tipo de evidencia').toLowerCase()
-    const data = Buffer.from(file?.data || [])
-    if (!name || /[\\/\x00-\x1f]/.test(name)) throw new Error('El nombre de una evidencia no es válido.')
-    if (!allowedTypes.has(type)) throw new Error(`El archivo ${name} debe ser una imagen JPG, PNG, WEBP, un PDF o un video MP4.`)
-    const maxSize = type === 'video/mp4' ? 25*1024*1024 : 10*1024*1024
-    if (!data.length || data.length > maxSize) throw new Error(`El archivo ${name} debe pesar como máximo ${type === 'video/mp4' ? 25 : 10} MB.`)
-    evidenceTotal += data.length
-    return {name,type,size:data.length,data}
-  })
-  if (evidenceTotal > 50*1024*1024) throw new Error('Las evidencias no pueden superar 50 MB en total.')
+  const evidence = validateEvidence(input.evidence)
   if (contact.phone && !/^\d{9}$/.test(contact.phone)) throw new Error('El teléfono debe tener 9 dígitos.')
   if (!Array.isArray(input.lines) || !input.lines.length) throw new Error('Seleccione al menos un producto.')
   const seen = new Set()
@@ -70,4 +80,4 @@ function fillDocuments(saved, fresh) {
 }
 
 function quoteOdbc(value) { return `{${String(value).replace(/}/g, '}}')}}` }
-module.exports = { pickingName, validateRegistration, fillDocuments, quoteOdbc, requestKey: () => crypto.randomUUID() }
+module.exports = { pickingName, validateEvidence, validateRegistration, fillDocuments, quoteOdbc, requestKey: () => crypto.randomUUID() }

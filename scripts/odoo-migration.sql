@@ -20,6 +20,11 @@ CREATE TABLE CLS.TINCIDODOO (
 );
 CREATE INDEX CLS.TINCIDODOO_PICK ON CLS.TINCIDODOO (PICK_ID);
 
+-- Etapa funcional de la incidencia. Las incidencias creadas antes de esta
+-- ampliación pertenecen al flujo original de postentrega.
+ALTER TABLE CLS.TINCIDODOO ADD COLUMN STAGE VARCHAR(12) NOT NULL DEFAULT 'POSTENTREGA';
+ALTER TABLE CLS.TINCIDODOO ADD CONSTRAINT CLS.TINODSTAGE CHECK (STAGE IN ('PREENTREGA','POSTENTREGA'));
+
 -- Requisito para el guardado transaccional. Se comprobó que las dos tablas
 -- actuales NO están journalizadas. Coordinar esta activación en DB2.
 -- No se cambian ni borran registros existentes. Conservar y gestionar los

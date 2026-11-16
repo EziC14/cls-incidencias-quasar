@@ -133,7 +133,7 @@ export const useIncidentStore = defineStore('incident', {
       const ready = await this._odooReady()
       let sql = "SELECT DISTINCT H.*, TP.DESCTIPO, TP2.DESCTIPO AS DESCTIPOCIERRE, C.CLINOM, V.AGENOM FROM CLS.TINCIDENCIAH H LEFT JOIN CLS.TINCIDTIPO TP ON H.TIPINCD = TP.IDTIPO LEFT JOIN CLS.TINCIDTIPO TP2 ON H.TIPINCDREAL = TP2.IDTIPO LEFT JOIN SPEED400CS.TAGEN V ON H.CODVEND = V.AGECVE LEFT JOIN SPEED400CS.TPEDH P ON H.PHPVTA = P.PHPVTA AND H.PHNUME = P.PHNUME LEFT JOIN SPEED400CS.TPEDD D ON H.PHPVTA = D.PDPVTA AND H.PHNUME = D.PDNUME LEFT JOIN SPEED400CS.TCLIE C ON C.CLICVE = H.CODCLI WHERE 1=1"
       if (ready) {
-        sql = this._joinOdoo(sql).replace('C.CLINOM, V.AGENOM FROM', 'COALESCE(O.CLIENT_NAME,C.CLINOM) AS CLINOM, COALESCE(O.SELLER_NAME,V.AGENOM) AS AGENOM, O.PICK_NAME, O.OC_NAME, O.CUSTOMER_RUC FROM')
+        sql = this._joinOdoo(sql).replace('C.CLINOM, V.AGENOM FROM', "COALESCE(O.CLIENT_NAME,C.CLINOM) AS CLINOM, COALESCE(O.SELLER_NAME,V.AGENOM) AS AGENOM, O.PICK_NAME, O.OC_NAME, O.CUSTOMER_RUC, COALESCE(O.STAGE,'POSTENTREGA') AS STAGE FROM")
       }
       const params = []
       sql = this._aplicarFiltros(sql, params, filtros, ready)
@@ -165,6 +165,10 @@ export const useIncidentStore = defineStore('incident', {
         if (ready) { sql += ' AND O.PICK_NAME LIKE ?'; params.push(`%${filtros.pick}%`) }
         else sql += ' AND 1=0'
       }
+      if (filtros.stage) {
+        if (ready) { sql += " AND COALESCE(O.STAGE,'POSTENTREGA') = ?"; params.push(filtros.stage) }
+        else if (filtros.stage === 'PREENTREGA') sql += ' AND 1=0'
+      }
       if (filtros.nroIncd)    { sql += ' AND H.ID = ?';                params.push(filtros.nroIncd) }
       if (filtros.codVend)    { sql += ' AND H.CODVEND = ?';           params.push(filtros.codVend) }
       if (filtros.codCli)     { sql += ' AND H.CODCLI = ?';            params.push(filtros.codCli) }
@@ -192,7 +196,7 @@ export const useIncidentStore = defineStore('incident', {
         const { snapshot:s,warning,evidence=[] } = await useOdooStore().snapshot(Number(id))
         if (!s) throw new Error('No se encuentra la información complementaria de Odoo.')
         return {
-          header:{...headers[0],CLINOM:s.customer.name,AGENOM:s.seller.name,ODOO:s,EVIDENCE:evidence,PICK_NAME:s.pick.name,
+          header:{...headers[0],STAGE:s.stage||'POSTENTREGA',CLINOM:s.customer.name,AGENOM:s.seller.name,ODOO:s,EVIDENCE:evidence,PICK_NAME:s.pick.name,
             PHREF1:s.oc.number,PHFEIN:s.oc.date,PHNVVA:s.oc.total,PDGUIA:s.guide.number,PDFECG:s.guide.date,PDFABO:s.invoice.number,PDFECF:s.invoice.date},
           details:s.lines.map((l,i)=>({ITEMINCD:i+1,CODPROD:l.code,ARTDES:l.name,ARTABC:l.category,ARTMAR:l.brand,ARTMED:l.unit,PRECPROD:l.unitPrice,CANTDEV:l.affected,ODOO:l})),
           warning
@@ -226,9 +230,10 @@ export const useIncidentStore = defineStore('incident', {
       const details = await this._query(
         `SELECT D.*, A.ARTDES FROM CLS.TINCIDENCIAD D
          LEFT JOIN SPEED400CS.TARTI A ON A.ARTCOD = D.CODPROD
-         WHERE D.ID_INDH = ?`, [id]
+        WHERE D.ID_INDH = ?`, [id]
       )
-      return { header: rows[0] ? {...rows[0],ORIGIN:'SPEED'} : null, details }
+      const evidence = rows[0] ? await useOdooStore().listEvidence(Number(id)) : []
+      return { header: rows[0] ? {...rows[0],ORIGIN:'SPEED',EVIDENCE:evidence} : null, details }
     },
     async visualizarRpta(id) {
       const rows = await this._query(
@@ -270,12 +275,7 @@ export const useIncidentStore = defineStore('incident', {
       return rows[0]?.ID || 0
     },
     async cerrarIncidencia(body) {
-      const t = (v, len) => (v == null ? '' : String(v)).slice(0, len)
-      await this._query(
-        "UPDATE CLS.TINCIDENCIAH SET ESTADOINCD = '21', TIPINCDREAL = ?, MOTCIERRE = ?, FECHCIERRE = ?, USUCIERRE = ?, USUARIOMOD = ?, FECHAMOD = ? WHERE ID = ?",
-        [body.tipo, t(body.motivo, 200), body.fecha, t(body.usuario, 20), t(body.usuario, 20), body.fecha, body.id]
-      )
-      return { ok: true }
+      return useOdooStore().closeIncident(body)
     },
     async iniciarAtencion(id, usuario) {
       await this._query(
@@ -307,96 +307,35 @@ export const useIncidentStore = defineStore('incident', {
       return { ok: true }
     },
     async importarExcel(rows, usuarioReg, onProgress) {
-      const auth = useAuthStore()
       let ok = 0, err = 0
       const errores = []
+      const odoo = useOdooStore()
+      const today = new Date()
+      const incidentDate = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`
 
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i]
-        const ped = await this.searchPedido(r.serie, r.correlativo)
-        if (!ped.ok) {
-          err++
-          errores.push(`Fila ${i + 2}: ${ped.error}`)
-          continue
-        }
-        const det = await this.searchPedidoDetalle(r.serie, r.correlativo)
-        if (!det.ok || det.data.length === 0) {
-          err++
-          errores.push(`Fila ${i + 2}: Sin productos en pedido`)
-          continue
-        }
-        const cab = ped.data
-        const canal = cab.PHREF1 || ''
-        const codvend = cab.PHUSAP || ''
-        const codcli = cab.PHCLIE
-        const moneda = cab.PHMONE === 'SOLES' ? '0' : '1'
-        const fechaincid = (() => {
-          const v = r.fecha
-          if (v == null || v === '') return ''
-          if (typeof v === 'number') {
-            const d = new Date((v - 25569) * 86400 * 1000)
-            if (!isNaN(d)) return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`
-          }
-          const s = String(v).trim()
-          if (/^\d{8}$/.test(s)) return s
-          const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})$/)
-          if (m) return `${m[3]}${m[2]}${m[1]}`
-          return s.replace(/\D/g, '')
-        })()
-        const monto = det.data.reduce((s, d) => s + (Number(d.PDCANT) || 0) * (Number(d.PDUNIT) || 0), 0)
-
-        const autoResp = await this.buscarResponsable(codcli)
-
         try {
-          await this.registrarCabecera({
-            canal, codvend, codcli,
-            phpvta: r.serie, phnume: r.correlativo,
-            fechaincid, montdev: monto, moneda,
-            nomcontacto: r.contacto, numtlfo: r.telefono,
-            direccontact: r.direccion, emailcontact: r.email,
-            comentario: r.motivo,
-            tipincd: r.tipoIncidencia,
-            usuariocrea: usuarioReg, usrenc: autoResp || '',
-            ejercicio: 0, periodo: 0, almacen: '0', vale: 0
+          if (!r.pick || !r.tipoIncidencia || !r.responsable || !r.motivo) throw new Error('Complete PICK, TIPO_INCIDENCIA, RESPONSABLE y MOTIVO.')
+          const match = r.pick.match(/^(\d{1,2})\/PICK\/(\d{1,5})$/i)
+          if (!match) throw new Error('El PICK debe tener el formato 03/PICK/00102.')
+          const type = this.tipos.find(t => String(t.IDTIPO).trim() === r.tipoIncidencia)
+          if (!type) throw new Error('TIPO_INCIDENCIA no coincide con un código activo.')
+          if (r.telefono && !/^\d{9}$/.test(r.telefono)) throw new Error('TELEFONO debe tener 9 dígitos.')
+          const {token,snapshot} = await odoo.search({warehouse:match[1],number:match[2]})
+          await odoo.save(token,{
+            requestKey:crypto.randomUUID(),date:incidentDate,type:String(type.IDTIPO),responsible:r.responsable,
+            reason:r.motivo,contact:{name:r.contacto,phone:r.telefono,email:r.email,address:r.direccion},evidence:[],
+            lines:snapshot.lines.map(line=>({key:line.key,quantity:Number(line.quantity)}))
           })
-        } catch (e) {
+          ok++
+        } catch(e) {
           err++
-          errores.push(`Fila ${i + 2}: Error al registrar cabecera - ${e.message}`)
-          continue
+          const message=String(e?.message || e).replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^Error:\s*/,'')
+          errores.push(`Fila ${i+2} (${r.pick || 'sin PICK'}): ${message}`)
+        } finally {
+          if(onProgress)onProgress(i+1,rows.length,r.pick)
         }
-
-        const id = await this.obtenerId(r.serie, r.correlativo, codcli)
-        if (!id) {
-          err++
-          errores.push(`Fila ${i + 2}: Cabecera registrada pero no se obtuvo ID`)
-          continue
-        }
-
-        let item = 0
-        for (const d of det.data) {
-          item++
-          const producto = (d.COD_ARTICULO || d.PDARTI || '').toString().trim()
-          const undmed = (d.ARTMED || d.PDUNIT || '').toString().trim()
-          const marca = (d.ARTMAR || '').toString().trim()
-          const categoria = (d.ARTABC || '').toString().trim()
-          const precio = Number(d.PDUNIT || d.PRECIO || 0)
-          const cantSolicitada = Number(d.PDCANT || 0)
-          const vale = (d.VALE || '1').toString().trim() || '1'
-          const cantvale = (d.CANTREQ || '1').toString().trim() || '1'
-
-          try {
-            await this.registrarDetalle({
-              id_indh: id, itemincd: item, codprod: producto,
-              artabc: categoria, artmar: marca,
-              precprod: precio, cantdev: cantSolicitada,
-              artmed: undmed, vale: Number(vale), cantvale: Number(cantvale)
-            })
-          } catch (e) {
-            errores.push(`Fila ${i + 2} Item ${item}: Error registro detalle - ${e.message}`)
-          }
-        }
-        ok++
-        if (onProgress) onProgress(i + 1, rows.length, r.serie, r.correlativo)
       }
       return { ok, err, errores }
     },

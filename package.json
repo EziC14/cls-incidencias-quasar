@@ -1,6 +1,6 @@
 {
   "name": "modulo-incidencias",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Módulo de Incidencias - Quasar + Electron",
   "productName": "Módulo Incidencias",
   "author": "La Sirena",
@@ -19,6 +19,7 @@
     "exceljs": "^4.4.0",
     "nodemailer": "^6.9.15",
     "odbc": "^2.5.0",
+    "pg": "^8.23.1",
     "pinia": "^2.1.0",
     "quasar": "^2.16.0",
     "vue": "^3.4.0",

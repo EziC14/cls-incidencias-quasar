@@ -69,6 +69,7 @@
             </div>
             <div class="filter-row">
               <q-select v-model="filtros.origin" :options="['SPEED','ODOO']" label="Origen (todos)" clearable outlined dense class="col-4" @update:model-value="buscar" />
+              <q-select v-model="filtros.stage" :options="stageOptions" option-value="value" option-label="label" emit-value map-options label="Etapa (todas)" clearable outlined dense class="col-4" @update:model-value="buscar" />
               <q-input v-model="filtros.pick" label="PICK Odoo, ej. 03/PICK/00005" clearable outlined dense class="col-8" @keyup.enter="buscar" />
             </div>
             <div class="filter-row">
@@ -199,7 +200,7 @@
             <q-card-section class="incident-card-header">
               <q-checkbox class="row-select" :model-value="selected.includes(inc.ID)" @click.stop @update:model-value="toggleSelection(inc.ID)" dense />
               <div class="incident-header-icon"><q-icon name="mdi-clipboard-text-outline" /></div>
-              <div class="incident-identity"><div><strong>INCD-{{ String(inc.ID).padStart(5, '0') }}</strong><q-badge class="origin-label" :class="inc.ORIGIN === 'ODOO' ? 'origin-odoo' : 'origin-speed'">{{ inc.ORIGIN || 'SPEED' }}</q-badge></div><small>Creó {{ inc.USUARIOCREA || '—' }}</small></div>
+              <div class="incident-identity"><div><strong>INCD-{{ String(inc.ID).padStart(5, '0') }}</strong><q-badge class="origin-label" :class="inc.ORIGIN === 'ODOO' ? 'origin-odoo' : 'origin-speed'">{{ inc.ORIGIN || 'SPEED' }}</q-badge><q-badge v-if="inc.ORIGIN==='ODOO'" class="stage-label" :class="inc.STAGE==='PREENTREGA'?'stage-pre':'stage-post'">{{ inc.STAGE==='PREENTREGA'?'Preentrega':'Postentrega' }}</q-badge></div><small>Creó {{ inc.USUARIOCREA || '—' }}</small></div>
               <q-space />
               <q-badge class="status-badge" rounded :color="getEstadoColor(inc.ESTADOINCD)">{{ getEstadoLabel(inc.ESTADOINCD) }}</q-badge>
               <q-icon name="mdi-chevron-right" class="incident-chevron" />
@@ -288,40 +289,34 @@
   <!-- Importar Excel dialog -->
   <q-dialog v-model="showImport" persistent>
     <q-card class="import-dialog">
-      <q-card-section class="bg-secondary text-white q-py-md" style="cursor: move" @mousedown.prevent="onHeaderMouseDown">
-        <div class="row items-center">
-          <div class="col-auto q-pr-sm">
-            <div class="bg-white rounded-borders flex flex-center" style="width: 36px; height: 36px">
-              <q-icon name="mdi-file-excel" color="secondary" size="20px" />
-            </div>
-          </div>
-          <div class="col">
-            <div class="text-weight-bold text-body1">Importar desde Excel</div>
-            <div class="text-caption text-white text-opacity-70">Carga masiva de incidencias corporativas</div>
-          </div>
-          <div class="col-auto">
-            <q-btn flat dense icon="mdi-close" v-close-popup @click="resetImport" />
-          </div>
-        </div>
+      <q-card-section class="import-header" @mousedown.prevent="onHeaderMouseDown">
+        <div class="import-header-icon"><q-icon name="mdi-file-excel-outline" /></div>
+        <div><div class="import-title">Importar incidencias ODOO</div><div class="import-subtitle">Carga varias incidencias desde un archivo Excel.</div></div>
+        <q-space /><q-btn flat round dense icon="mdi-close" v-close-popup @click="resetImport" />
       </q-card-section>
 
-      <q-card-section v-if="!importRunning && !importResult" class="q-px-lg q-py-lg">
-        <div class="text-caption text-grey-6 q-mb-md">
-          Columnas: SERIE, CORRELATIVO, TIPO_INCIDENCIA, FECHA_INCIDENCIA, CONTACTO, DIR_CONTACTO, TLF_CONTACTO, EMAIL_CONTACTO, MOTIVO
+      <q-card-section v-if="!importRunning && !importResult" class="import-content">
+        <div class="import-step template-step">
+          <div class="step-indicator">1</div>
+          <div class="step-copy"><strong>Descargue el formato</strong><span>Incluye las columnas y una hoja con instrucciones.</span></div>
+          <q-btn outline no-caps icon="mdi-download" label="Descargar formato" class="template-download-btn" @click="descargarFormatoImportacion" />
         </div>
-
-        <q-file
-          ref="fileInput"
-          v-model="importFile"
-          label="Seleccionar archivo .xlsx"
-          accept=".xlsx"
-          outlined
-          :disable="importRunning"
-          hide-bottom
-        >
-          <template v-slot:prepend>
-            <q-icon name="mdi-file-excel" color="secondary" />
-          </template>
+        <div class="import-step fields-step">
+          <div class="step-indicator">2</div>
+          <div class="step-copy"><strong>Complete una fila por incidencia</strong><span>El sistema agregará todos los productos entregados del PICK.</span></div>
+        </div>
+        <div class="import-columns">
+          <div><strong>Obligatorias</strong><span>PICK · TIPO_INCIDENCIA · RESPONSABLE · MOTIVO</span></div>
+          <div><strong>Opcionales</strong><span>CONTACTO · TELEFONO · CORREO · DIRECCION</span></div>
+        </div>
+        <div class="import-step file-step">
+          <div class="step-indicator">3</div>
+          <div class="step-copy"><strong>Seleccione el archivo completado</strong><span>Solo se admiten archivos con extensión .xlsx.</span></div>
+        </div>
+        <q-file ref="fileInput" v-model="importFile" accept=".xlsx" borderless :disable="importRunning" class="import-dropzone" :display-value="importFile?.name || 'Seleccionar archivo Excel'">
+          <template #prepend><div class="import-upload-icon"><q-icon name="mdi-cloud-upload-outline" /></div></template>
+          <template #append><q-icon v-if="importFile" name="mdi-check-circle" class="selected-file-icon" /></template>
+          <template #hint>Haga clic para buscar el archivo</template>
         </q-file>
       </q-card-section>
 
@@ -332,7 +327,7 @@
           </q-circular-progress>
           <div class="text-body2 text-grey-8 q-mb-xs">{{ importProcessed }} de {{ importTotal }} registros</div>
           <q-linear-progress :value="importProgress" color="secondary" size="4px" rounded class="q-mb-sm" />
-          <div v-if="importCurrent" class="text-caption text-grey-5">Pedido {{ importCurrent.serie }}-{{ importCurrent.correlativo }}</div>
+          <div v-if="importCurrent" class="text-caption text-grey-5">PICK {{ importCurrent.pick }}</div>
         </div>
       </q-card-section>
 
@@ -350,11 +345,11 @@
         </div>
       </q-card-section>
 
-      <q-card-section class="bg-grey-1 q-py-md q-px-lg">
+      <q-card-section class="import-actions">
         <div class="row justify-end q-gutter-md">
-          <q-btn v-if="!importResult" label="Cancelar" flat v-close-popup @click="resetImport" no-caps class="q-px-md" />
-          <q-btn v-if="!importResult" label="Importar archivo" color="secondary" unelevated :disabled="!importFile" :loading="importRunning" @click="executeImport" no-caps class="q-px-lg" icon="mdi-upload" />
-          <q-btn v-if="importResult" label="Cerrar" color="secondary" unelevated v-close-popup @click="resetImport" no-caps class="q-px-lg" icon="mdi-check" />
+          <q-btn v-if="!importResult" label="Cancelar" flat v-close-popup @click="resetImport" no-caps class="import-cancel-btn" />
+          <q-btn v-if="!importResult" label="Importar incidencias" unelevated :disabled="!importFile" :loading="importRunning" @click="executeImport" no-caps class="import-submit-btn" icon="mdi-upload" />
+          <q-btn v-if="importResult" label="Cerrar" unelevated v-close-popup @click="resetImport" no-caps class="import-submit-btn" icon="mdi-check" />
         </div>
       </q-card-section>
     </q-card>
@@ -412,7 +407,7 @@ function filtrosIniciales() {
 }
 
 const filtros = ref(filtrosIniciales() || {
-  origin: null, pick: '', nroIncd: '', codVend: '', codCli: '',
+  origin: null, stage:null, pick: '', nroIncd: '', codVend: '', codCli: '',
   tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null,
   pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '',
   desde: '', hasta: ''
@@ -424,9 +419,10 @@ const estados = [
   { label: 'Atendida',   value: '21' },
   { label: 'Anulada',    value: '37' },
 ]
+const stageOptions=[{label:'Preentrega',value:'PREENTREGA'},{label:'Postentrega',value:'POSTENTREGA'}]
 
 const tieneFiltros = computed(() =>
-  filtros.value.origin || filtros.value.pick ||
+  filtros.value.origin || filtros.value.stage || filtros.value.pick ||
   filtros.value.nroIncd || filtros.value.codVend || filtros.value.codCli ||
   filtros.value.tipoInc || filtros.value.usuario || filtros.value.usuarioCierre || filtros.value.responsable ||
   filtros.value.pedidoSerie || filtros.value.pedidoNro ||
@@ -493,7 +489,7 @@ function aplicarFiltros() {
 
 function limpiarFiltros() {
   localStorage.removeItem(STORAGE_KEY)
-  filtros.value = { origin: null, pick: '', nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
+  filtros.value = { origin: null, stage:null, pick: '', nroIncd: '', codVend: '', codCli: '', tipoInc: null, estado: null, usuario: null, usuarioCierre: null, responsable: null, pedidoSerie: '', pedidoNro: '', guia: '', oc: '', factura: '', desde: '', hasta: '' }
   showFiltros.value = false
   buscar()
 }
@@ -552,18 +548,83 @@ function resetImport() {
   importResult.value = null
 }
 
-function excelDateToYYYYMMDD(val) {
-  if (val == null || val === '') return ''
-  if (typeof val === 'number') {
-    const d = new Date((val - 25569) * 86400 * 1000)
-    if (isNaN(d)) return String(val)
-    return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`
+async function descargarFormatoImportacion() {
+  const workbook = new ExcelJS.Workbook()
+  const exampleType=String(store.tipos[0]?.IDTIPO || '1')
+  workbook.creator = 'Incidencia CLS'
+  workbook.created = new Date()
+  const dataSheet = workbook.addWorksheet('Incidencias ODOO', { views:[{state:'frozen',ySplit:1}] })
+  const headers = ['PICK','TIPO_INCIDENCIA','RESPONSABLE','MOTIVO','CONTACTO','TELEFONO','CORREO','DIRECCION']
+  dataSheet.addRow(headers)
+  dataSheet.columns = [
+    {key:'pick',width:20},{key:'tipo',width:24},{key:'responsable',width:18},{key:'motivo',width:42},
+    {key:'contacto',width:25},{key:'telefono',width:15},{key:'correo',width:28},{key:'direccion',width:38}
+  ]
+  const header = dataSheet.getRow(1)
+  header.height = 28
+  header.eachCell(cell => {
+    cell.font = {bold:true,color:{argb:'FFFFFFFF'},size:10}
+    cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFD96F4C'}}
+    cell.alignment = {vertical:'middle',horizontal:'center'}
+    cell.border = {bottom:{style:'thin',color:{argb:'FFB8583B'}}}
+  })
+  dataSheet.addRow(['03/PICK/00102',exampleType,'ECALLE','Producto recibido con daño','María Pérez','987654321','contacto@cliente.com','Av. Principal 123'])
+  const exampleRow=dataSheet.getRow(2)
+  exampleRow.height=26
+  exampleRow.eachCell(cell=>{
+    cell.font={italic:true,color:{argb:'FF7A503F'},size:10}
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF0E9'}}
+    cell.border={bottom:{style:'thin',color:{argb:'FFE8A28B'}}}
+    cell.alignment={vertical:'middle'}
+  })
+  exampleRow.getCell(1).note='FILA DE EJEMPLO: reemplace sus valores o elimine esta fila antes de importar.'
+  dataSheet.autoFilter = {from:'A1',to:'H1'}
+  for(let column=1;column<=8;column++) dataSheet.getColumn(column).numFmt='@'
+  for(let row=3;row<=201;row++) {
+    dataSheet.getRow(row).height=22
+    dataSheet.getRow(row).eachCell({includeEmpty:true},cell=>{
+      cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:row%2?'FFFBFCF9':'FFFFFFFF'}}
+      cell.border={bottom:{style:'hair',color:{argb:'FFE7EBE3'}}}
+      cell.alignment={vertical:'middle'}
+    })
   }
-  const s = String(val).trim()
-  if (/^\d{8}$/.test(s)) return s
-  const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})$/)
-  if (m) return `${m[3]}${m[2]}${m[1]}`
-  return s.replace(/\D/g, '')
+  dataSheet.pageSetup = {orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}
+
+  const guide = workbook.addWorksheet('Instrucciones')
+  guide.columns=[{width:24},{width:58},{width:28}]
+  guide.mergeCells('A1:C1');guide.getCell('A1').value='Formato de importación de incidencias ODOO'
+  guide.getCell('A1').font={bold:true,size:16,color:{argb:'FF2F4028'}};guide.getCell('A1').alignment={vertical:'middle'};guide.getRow(1).height=34
+  guide.mergeCells('A3:C3');guide.getCell('A3').value='Registre una incidencia por fila. Reemplace o elimine la fila de ejemplo antes de importar. La aplicación agregará todos los productos entregados del PICK.'
+  guide.getCell('A3').font={size:10,color:{argb:'FF687263'}};guide.getCell('A3').alignment={wrapText:true,vertical:'middle'};guide.getRow(3).height=32
+  guide.addRow([])
+  guide.addRow(['CAMPO','INSTRUCCIÓN','EJEMPLO'])
+  const instructions=[
+    ['PICK','Obligatorio. Use el documento completo con almacén y correlativo.','03/PICK/00102'],
+    ['TIPO_INCIDENCIA','Obligatorio. Ingrese el código de un tipo de incidencia activo.',exampleType],
+    ['RESPONSABLE','Obligatorio. Usuario que atenderá la incidencia.','ECALLE'],
+    ['MOTIVO','Obligatorio. Describa el problema reportado.','Producto recibido con daño'],
+    ['CONTACTO','Opcional. Nombre de la persona que reporta.','María Pérez'],
+    ['TELEFONO','Opcional. Debe contener 9 dígitos.','987654321'],
+    ['CORREO','Opcional. Correo del contacto.','contacto@cliente.com'],
+    ['DIRECCION','Opcional. Dirección relacionada con la atención.','Av. Principal 123']
+  ]
+  instructions.forEach(row=>guide.addRow(row))
+  const tableHeader=guide.getRow(5);tableHeader.height=26
+  tableHeader.eachCell(cell=>{cell.font={bold:true,color:{argb:'FFFFFFFF'},size:10};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF668444'}};cell.alignment={vertical:'middle'}})
+  for(let row=6;row<=13;row++) guide.getRow(row).eachCell(cell=>{cell.alignment={vertical:'top',wrapText:true};cell.border={bottom:{style:'thin',color:{argb:'FFE1E6DD'}}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:row%2?'FFF8FAF5':'FFFFFFFF'}}})
+  let next=15
+  if(store.tipos.length){
+    guide.getCell(`A${next}`).value='Tipos de incidencia activos';guide.getCell(`A${next}`).font={bold:true,color:{argb:'FF2F4028'}}
+    next++
+    guide.getCell(`A${next}`).value='CÓDIGO';guide.getCell(`B${next}`).value='DESCRIPCIÓN'
+    guide.getRow(next).eachCell(cell=>{cell.font={bold:true,color:{argb:'FFFFFFFF'}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFD96F4C'}}})
+    store.tipos.forEach(type=>guide.addRow([String(type.IDTIPO),String(type.DESCTIPO)]))
+  }
+  guide.views=[{state:'frozen',ySplit:5}]
+  const buffer=await workbook.xlsx.writeBuffer()
+  const url=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
+  const link=document.createElement('a');link.href=url;link.download='Formato_Importacion_Incidencias_ODOO.xlsx';link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 
 async function executeImport() {
@@ -586,7 +647,7 @@ async function executeImport() {
       }
 
       const headers = Object.keys(json[0])
-      const esperados = ['SERIE', 'CORRELATIVO', 'TIPO_INCIDENCIA', 'FECHA_INCIDENCIA', 'CONTACTO', 'DIR_CONTACTO', 'TLF_CONTACTO', 'EMAIL_CONTACTO', 'MOTIVO']
+      const esperados = ['PICK', 'TIPO_INCIDENCIA', 'RESPONSABLE', 'MOTIVO']
       const faltantes = esperados.filter(h => !headers.some(x => x.toUpperCase() === h))
       if (faltantes.length) {
         $q.notify({ type: 'negative', message: `Faltan columnas: ${faltantes.join(', ')}` })
@@ -594,23 +655,21 @@ async function executeImport() {
         return
       }
 
-      const rows = json.map(r => ({
-        serie: String(r.SERIE || r.serie || '').trim(),
-        correlativo: String(r.CORRELATIVO || r.correlativo || '').trim(),
-        tipoIncidencia: String(r.TIPO_INCIDENCIA || r.tipo_incidencia || '').trim(),
-        fecha: excelDateToYYYYMMDD(r.FECHA_INCIDENCIA ?? r.fecha_incidencia ?? ''),
-        contacto: String(r.CONTACTO || r.contacto || '').trim(),
-        direccion: String(r.DIR_CONTACTO || r.dir_contacto || '').trim(),
-        telefono: String(r.TLF_CONTACTO || r.tlf_contacto || '').trim(),
-        email: String(r.EMAIL_CONTACTO || r.email_contacto || '').trim(),
-        motivo: String(r.MOTIVO || r.motivo || '').trim(),
-      }))
+      const rows = json.map(source => {
+        const r = Object.fromEntries(Object.entries(source).map(([key,value])=>[key.trim().toUpperCase(),value]))
+        return {
+          pick:String(r.PICK || '').trim(),tipoIncidencia:String(r.TIPO_INCIDENCIA || '').trim(),
+          responsable:String(r.RESPONSABLE || '').trim(),contacto:String(r.CONTACTO || '').trim(),
+          telefono:String(r.TELEFONO || '').replace(/\D/g,''),email:String(r.CORREO || '').trim(),
+          direccion:String(r.DIRECCION || '').trim(),motivo:String(r.MOTIVO || '').trim()
+        }
+      })
 
       importTotal.value = rows.length
-      const result = await store.importarExcel(rows, auth.usuario, (proc, total, serie, correlativo) => {
+      const result = await store.importarExcel(rows, auth.usuario, (proc, total, pick) => {
         importProcessed.value = proc
         importProgress.value = proc / total
-        importCurrent.value = { serie, correlativo }
+        importCurrent.value = { pick }
       })
       importResult.value = result
       if (result.ok > 0) {
@@ -643,33 +702,31 @@ async function exportar() {
   try {
     const data = await store.exportarIncidencias(f)
   const labels = { '22': 'Pendiente', '34': 'En Proceso', '21': 'Atendida', '37': 'Anulada' }
-    const meses = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SETIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE']
-
     const columns = [
       { header: 'ORIGEN', key: 'ORIGEN' },
-      { header: 'PICK ODOO', key: 'PICK ODOO' },
-      { header: 'N°', key: 'N°' },
       { header: 'N° INCIDENCIA', key: 'N° INCIDENCIA' },
-      { header: 'MES', key: 'MES' },
-      { header: 'AÑO', key: 'AÑO' },
-      { header: 'FECHA INGRESO INCID SISTEMA', key: 'FECHA INGRESO INCID SISTEMA' },
-      { header: 'CD CLIENTE', key: 'CD CLIENTE' },
-      { header: 'CLIENTE', key: 'CLIENTE' },
-      { header: 'AREA', key: 'AREA' },
+      { header: 'ESTADO', key: 'ESTADO' },
+      { header: 'FECHA INCIDENCIA', key: 'FECHA INCIDENCIA' },
       { header: 'TIPO DE INCIDENCIA', key: 'TIPO DE INCIDENCIA' },
-      { header: 'SR', key: 'SR' },
-      { header: 'PEDIDO', key: 'PEDIDO' },
       { header: 'RESPONSABLE', key: 'RESPONSABLE' },
-      { header: 'USUARIO', key: 'USUARIO' },
+      { header: 'USUARIO REGISTRO', key: 'USUARIO REGISTRO' },
+      { header: 'CÓDIGO CLIENTE', key: 'CÓDIGO CLIENTE' },
+      { header: 'CLIENTE', key: 'CLIENTE' },
+      { header: 'RUC', key: 'RUC' },
       { header: 'VENDEDOR', key: 'VENDEDOR' },
-      { header: 'COMENTARIO', key: 'COMENTARIO' },
-      { header: 'TIPO INCIDENCIA REAL', key: 'TIPO INCIDENCIA REAL' },
-      { header: 'CÓDIGO', key: 'CÓDIGO' },
+      { header: 'DOCUMENTO', key: 'DOCUMENTO' },
+      { header: 'OC CLIENTE', key: 'OC CLIENTE' },
+      { header: 'MONEDA', key: 'MONEDA' },
+      { header: 'MONTO INCIDENCIA', key: 'MONTO INCIDENCIA' },
+      { header: 'MOTIVO', key: 'MOTIVO' },
+      { header: 'CONTACTO', key: 'CONTACTO' },
+      { header: 'TELÉFONO', key: 'TELÉFONO' },
+      { header: 'CORREO', key: 'CORREO' },
+      { header: 'DIRECCIÓN', key: 'DIRECCIÓN' },
       { header: 'FECHA DE CIERRE', key: 'FECHA DE CIERRE' },
-      { header: 'MARCA', key: 'MARCA' },
-      { header: 'ESTADO ATC', key: 'ESTADO ATC' },
-      { header: 'RESPONSABLE ATC', key: 'RESPONSABLE ATC' },
-      { header: 'SEGUIMIENTO ATC', key: 'SEGUIMIENTO ATC' }
+      { header: 'TIPO INCIDENCIA REAL', key: 'TIPO INCIDENCIA REAL' },
+      { header: 'MOTIVO DE CIERRE', key: 'MOTIVO DE CIERRE' },
+      { header: 'USUARIO DE CIERRE', key: 'USUARIO DE CIERRE' }
     ]
 
     const wb = new ExcelJS.Workbook()
@@ -679,14 +736,14 @@ async function exportar() {
     ws.columns = columns.map(c => ({
       header: c.header,
       key: c.key,
-      width: c.key === 'CLIENTE' ? 40 : c.key === 'COMENTARIO' ? 50 : c.key === 'TIPO INCIDENCIA REAL' ? 40 : c.key === 'SEGUIMIENTO ATC' ? 30 : c.key === 'N° INCIDENCIA' ? 16 : c.key === 'MES' ? 12 : c.key === 'FECHA INGRESO INCID SISTEMA' ? 20 : c.key === 'CD CLIENTE' ? 12 : c.key === 'AREA' ? 10 : c.key === 'TIPO DE INCIDENCIA' ? 22 : c.key === 'PEDIDO' ? 10 : c.key === 'CÓDIGO' ? 14 : c.key === 'FECHA DE CIERRE' ? 20 : c.key === 'MARCA' ? 20 : 16
+      width: ['CLIENTE','MOTIVO','MOTIVO DE CIERRE','DIRECCIÓN'].includes(c.key) ? 38 : ['CORREO','TIPO DE INCIDENCIA','TIPO INCIDENCIA REAL'].includes(c.key) ? 25 : ['DOCUMENTO','OC CLIENTE'].includes(c.key) ? 20 : ['FECHA INCIDENCIA','FECHA DE CIERRE'].includes(c.key) ? 18 : 16
     }))
 
     const headerRow = ws.getRow(1)
     headerRow.height = 30
     headerRow.eachCell(cell => {
       cell.font = { name: 'Calibri', bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF415111' } }
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF58773B' } }
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
       cell.border = {
         top: { style: 'thin', color: { argb: 'FFB0B0B0' } },
@@ -696,36 +753,42 @@ async function exportar() {
       }
     })
 
+    const exportDate = value => {
+      const s=String(value || '').replace(/\D/g,'')
+      return s.length===8 ? `${s.slice(6,8)}/${s.slice(4,6)}/${s.slice(0,4)}` : ''
+    }
     data.forEach((r, i) => {
+      const origin=r.ORIGIN || 'SPEED'
+      const currency=String(r.MONEDA)==='1' ? 'USD' : 'PEN'
       const rowData = {
-        'ORIGEN': r.ORIGIN || 'SPEED',
-        'PICK ODOO': r.PICK_NAME || '',
-        'N°': i + 1,
+        'ORIGEN': origin,
         'N° INCIDENCIA': `INCD-${String(r.ID).padStart(5, '0')}`,
-        'MES': meses[Number(String(r.FECHAINCID).substring(4, 6)) - 1] || '',
-        'AÑO': String(r.FECHAINCID).substring(0, 4) || '',
-        'FECHA INGRESO INCID SISTEMA': r.FECHACREA ? `${String(r.FECHACREA).substring(6,8)}/${String(r.FECHACREA).substring(4,6)}/${String(r.FECHACREA).substring(0,4)}` : '',
-        'CD CLIENTE': r.CODCLI,
-        'CLIENTE': r.CLINOM || '',
-        'AREA': r.CANAL || '',
+        'ESTADO': labels[r.ESTADOINCD] || r.ESTADOINCD,
+        'FECHA INCIDENCIA': exportDate(r.FECHAINCID),
         'TIPO DE INCIDENCIA': r.DESCTIPO || '',
-        'SR': r.PHPVTA,
-        'PEDIDO': r.PHNUME,
         'RESPONSABLE': r.USRENC || '',
-        'USUARIO': r.USUARIOCREA || '',
+        'USUARIO REGISTRO': r.USUARIOCREA || '',
+        'CÓDIGO CLIENTE': r.CODCLI || '',
+        'CLIENTE': r.CLINOM || '',
+        'RUC': r.CUSTOMER_RUC || '',
         'VENDEDOR': r.AGENOM || '',
-        'COMENTARIO': r.COMENTARIO || '',
+        'DOCUMENTO': origin==='ODOO' ? (r.PICK_NAME || '') : [r.PHPVTA,r.PHNUME].filter(v=>v!==null&&v!==undefined&&v!=='').join('-'),
+        'OC CLIENTE': r.OC_NAME || '',
+        'MONEDA': currency,
+        'MONTO INCIDENCIA': Number(r.MONTDEV || 0),
+        'MOTIVO': r.COMENTARIO || '',
+        'CONTACTO': r.NOMCONTACTO || '',
+        'TELÉFONO': r.NUMTLFO || '',
+        'CORREO': r.EMAILCONT || '',
+        'DIRECCIÓN': r.DIRECCONT || '',
+        'FECHA DE CIERRE': exportDate(r.FECHCIERRE),
         'TIPO INCIDENCIA REAL': r.DESCTIPOCIERRE || '',
-        'CÓDIGO': '',
-        'FECHA DE CIERRE': r.FECHCIERRE ? `${String(r.FECHCIERRE).substring(6,8)}/${String(r.FECHCIERRE).substring(4,6)}/${String(r.FECHCIERRE).substring(0,4)}` : '',
-        'MARCA': '',
-        'ESTADO ATC': labels[r.ESTADOINCD] || r.ESTADOINCD,
-        'RESPONSABLE ATC': r.USRENC || '',
-        'SEGUIMIENTO ATC': ''
+        'MOTIVO DE CIERRE': r.MOTCIERRE || '',
+        'USUARIO DE CIERRE': r.USUCIERRE || ''
       }
       const row = ws.addRow(rowData)
       row.height = 22
-      const bgColor = i % 2 === 0 ? 'FFFEFEFE' : 'FFF2F5E6'
+      const bgColor = origin==='ODOO' ? (i%2===0?'FFFFFAF7':'FFFFF3ED') : (i%2===0?'FFFFFFFF':'FFF6F9F2')
       row.eachCell(cell => {
         cell.font = { name: 'Calibri', size: 9 }
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } }
@@ -737,7 +800,16 @@ async function exportar() {
           right: { style: 'thin', color: { argb: 'FFE0E0E0' } }
         }
       })
+      row.getCell('MONTO INCIDENCIA').numFmt = `${currency} #,##0.00`
+      const originCell=row.getCell('ORIGEN')
+      originCell.font={name:'Calibri',size:9,bold:true,color:{argb:'FFFFFFFF'}}
+      originCell.fill={type:'pattern',pattern:'solid',fgColor:{argb:origin==='ODOO'?'FFD96F4C':'FF668444'}}
+      originCell.alignment={horizontal:'center',vertical:'middle'}
     })
+
+    ws.views=[{state:'frozen',ySplit:1,xSplit:2}]
+    ws.autoFilter={from:'A1',to:`${ws.getColumn(columns.length).letter}1`}
+    ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}
 
     const buf = await wb.xlsx.writeBuffer()
     const blob = new Blob([buf], { type: 'application/octet-stream' })
@@ -746,10 +818,10 @@ async function exportar() {
     a.href = url
     a.download = `Incidencias_${new Date().toISOString().slice(0,10)}.xlsx`
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
 
     const incs = new Set(data.map(r => r.ID)).size
-    $q.notify({ type: 'positive', message: `${incs} incidencia(s) exportadas (${data.length} líneas)` })
+    $q.notify({ type: 'positive', message: `${incs} incidencia(s) exportadas` })
   } catch (err) {
     $q.notify({ type: 'negative', message: `Error al exportar: ${err.message}` })
   } finally {
@@ -846,11 +918,23 @@ async function executeAnular() {
 .result-summary { display:flex; align-items:center; min-height:36px; padding:0 10px; color:#526946; font-size:12px; font-weight:600; }
 .result-summary .q-icon { color:#6d8b4e; }
 .import-dialog {
-  width: 480px;
-  max-width: 90vw;
-  border-radius: 16px !important;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+  width:560px;
+  max-width:calc(100vw - 32px);
+  border-radius:12px!important;
+  overflow:hidden;
+  color:#2c382e;
+  background:#fff;
+  box-shadow:0 18px 48px rgba(43,60,36,.18);
 }
+.import-header{display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 14px;border-bottom:1px solid #dfe6d9;border-left:4px solid #d96f4c;background:#fff;cursor:move}
+.import-header-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:9px;color:#b8583b;background:#fff0e9;font-size:19px}.import-title{font-size:15px;font-weight:700}.import-subtitle{margin-top:2px;color:#7d8777;font-size:10px}
+.import-content{display:grid;gap:11px;padding:16px}.import-step{display:flex;align-items:center;gap:10px}.step-indicator{display:grid;place-items:center;width:26px;height:26px;flex:0 0 26px;border-radius:8px;color:#b8583b;background:#fff0e9;font-size:11px;font-weight:700}.step-copy{min-width:0;flex:1}.step-copy strong,.step-copy span{display:block}.step-copy strong{color:#354438;font-size:12px}.step-copy span{margin-top:2px;color:#7d8777;font-size:10px}.template-step{padding-bottom:11px;border-bottom:1px solid #edf0e9}.template-download-btn{min-height:36px;color:#b8583b;border-radius:7px;font-size:11px}.fields-step{margin-top:1px}.file-step{margin-top:2px}
+.import-columns { display:grid; gap:7px; margin-left:36px; padding:10px 12px; border:1px solid #e0e6dc; border-radius:9px; background:#fafbf8; }
+.import-columns > div { display:grid; grid-template-columns:90px minmax(0,1fr); gap:8px; align-items:start; }
+.import-columns strong { color:#526946; font-size:10px; }
+.import-columns span { color:#737e70; font-size:10px; line-height:1.45; }
+.import-dropzone{min-height:66px;margin-left:36px;padding:7px 12px;border:2px dashed #dcc1b7;border-radius:9px;background:#fff;transition:.18s ease}.import-dropzone:hover{border-color:#d96f4c;background:#fffaf7}.import-dropzone :deep(.q-field__control),.import-dropzone :deep(.q-field__marginal){min-height:50px;height:50px}.import-dropzone :deep(.q-field__native){color:#704a3f;font-size:11px;font-weight:600}.import-upload-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;color:#b8583b;background:#fff0e9;font-size:21px}.selected-file-icon{color:#668444}.import-actions{padding:10px 16px;background:#fff;border-top:1px solid #e4e9df}.import-cancel-btn{min-width:88px;min-height:38px;color:#687263;border-radius:7px}.import-submit-btn{min-width:160px;min-height:38px;color:#fff;background:#58773b;border-radius:7px}
+@media(max-width:599px){.template-step{align-items:flex-start;flex-wrap:wrap}.template-download-btn{width:calc(100% - 36px);margin-left:36px}.import-columns,.import-dropzone{margin-left:0}.import-actions .q-btn{flex:1}}
 .inc-card {
   margin-bottom:8px;
   border-radius:11px !important;
@@ -885,6 +969,9 @@ async function executeAnular() {
 .origin-label { min-width:48px; margin:0; padding:3px 7px; justify-content:center; border-radius:4px; color:#fff; font-size:9px; font-weight:700; letter-spacing:.45px; box-shadow:0 1px 2px rgba(38,51,34,.12); }
 .origin-label.origin-speed { background:#668444; }
 .origin-label.origin-odoo { background:#d96f4c; }
+.stage-label { margin-left:5px; padding:3px 7px; border-radius:8px; font-size:9px; font-weight:700; text-transform:uppercase; }
+.stage-label.stage-pre { color:#76501d; background:#f7e5b8; }
+.stage-label.stage-post { color:#405b2e; background:#e5edd9; }
 .incident-date span { color:#90998c; font-size:9px; }
 .incident-client strong { overflow:hidden; color:#354438; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
 .incident-client span { overflow:hidden; margin-top:4px; color:#758071; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }

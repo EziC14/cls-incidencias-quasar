@@ -6,15 +6,15 @@
       <div>
         <div class="detail-title">INCD-{{ String(incidencia?.ID || id).padStart(4, '0') }}</div>
         <div class="text-caption text-grey-7">Detalle de la incidencia · Atención al cliente</div>
-        <q-badge class="origin-badge q-mt-xs" :class="incidencia?.ORIGIN === 'ODOO' ? 'origin-odoo' : 'origin-speed'">{{ incidencia?.ORIGIN || 'SPEED' }}</q-badge>
+        <div class="row items-center q-gutter-xs q-mt-xs"><q-badge class="origin-badge" :class="incidencia?.ORIGIN === 'ODOO' ? 'origin-odoo' : 'origin-speed'">{{ incidencia?.ORIGIN || 'SPEED' }}</q-badge><q-badge v-if="incidencia?.ORIGIN==='ODOO'" class="detail-stage-badge" :class="incidencia?.STAGE==='PREENTREGA'?'stage-pre':'stage-post'">{{ incidencia?.STAGE==='PREENTREGA'?'Preentrega':'Postentrega' }}</q-badge></div>
       </div>
       <q-space />
       <div v-if="incidencia" class="detail-actions">
       <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '22'" label="Iniciar atención" class="detail-action action-start" icon="mdi-play-circle-outline" @click="iniciarAtencion" unelevated no-caps />
       <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Volver a pendiente" icon="mdi-undo-variant" outline @click="reabrirIncidencia" class="detail-action action-reopen" no-caps />
-      <q-btn v-if="auth.isAdmin && (incidencia?.ESTADOINCD === '22' || incidencia?.ESTADOINCD === '34')" label="Cerrar incidencia" icon="mdi-check-circle-outline" @click="openCierre" unelevated class="detail-action action-close" no-caps />
+      <q-btn v-if="auth.isAdmin && incidencia?.ESTADOINCD === '34'" label="Cerrar incidencia" icon="mdi-check-circle-outline" @click="openCierre" unelevated class="detail-action action-close" no-caps />
       <q-btn v-if="incidencia?.ESTADOINCD !== '22' && incidencia?.ESTADOINCD !== '34'" label="Ver cierre" icon="mdi-check-circle-outline" @click="openCierreInfo" outline class="detail-action action-view-close" no-caps />
-      <q-btn v-if="auth.isAdmin" label="Historial" icon="mdi-history" @click="openHistorial" flat class="detail-action action-history" no-caps />
+      <q-btn v-if="auth.isAdmin" label="Historial" icon="mdi-history" @click="openHistorial" outline class="detail-action action-history" no-caps />
       </div>
     </div>
 
@@ -47,16 +47,26 @@
         <div class="detail-main-content">
         <q-banner v-if="documentWarning" class="bg-orange-1">{{ documentWarning }}</q-banner>
         <OdooDocuments v-if="incidencia.ODOO" :snapshot="incidencia.ODOO" :incident-id="id" />
-        <q-card v-if="incidencia.ODOO" flat bordered class="evidence-card">
-          <q-card-section class="detail-section-title row items-center"><q-icon name="mdi-paperclip" class="q-mr-sm" /> Evidencias <q-badge class="count-badge q-ml-sm">{{ incidencia.EVIDENCE?.length || 0 }}</q-badge></q-card-section>
+        <q-card flat bordered class="evidence-card">
+          <q-card-section class="detail-section-title row items-center"><q-icon name="mdi-paperclip" class="q-mr-sm" /> Evidencias y adjuntos <q-badge class="count-badge q-ml-sm">{{ incidencia.EVIDENCE?.length || 0 }}</q-badge></q-card-section>
+          <q-card-section v-if="canAddAttachments" class="attachment-editor">
+            <q-file v-model="attachmentFiles" multiple append borderless dense class="attachment-picker"
+              :disable="uploadingAttachments || (incidencia.EVIDENCE?.length || 0)>=5"
+              :display-value="uploadingAttachments ? 'Guardando archivos...' : (incidencia.EVIDENCE?.length || 0)>=5 ? 'Límite de 5 archivos alcanzado' : incidencia.ESTADOINCD==='21' ? 'Agregar documentos al cierre' : 'Agregar archivos'"
+              @update:model-value="uploadAttachments">
+              <template #prepend><q-icon name="mdi-cloud-upload-outline" /></template>
+              <template #append><q-spinner v-if="uploadingAttachments" size="18px" /><q-icon v-else name="mdi-plus-circle-outline" /></template>
+            </q-file>
+            <span>{{ incidencia.ESTADOINCD==='21' ? 'Solo agrega documentos; el cierre y el estado no se modifican.' : 'Documentos, correos e imágenes hasta 10 MB · videos hasta 25 MB' }}</span>
+          </q-card-section>
           <q-list v-if="incidencia.EVIDENCE?.length" separator dense>
             <q-item v-for="file in incidencia.EVIDENCE" :key="file.ID">
-              <q-item-section avatar><q-icon :name="file.MIME_TYPE === 'application/pdf' ? 'mdi-file-pdf-box' : file.MIME_TYPE === 'video/mp4' ? 'mdi-file-video-outline' : 'mdi-file-image-outline'" class="evidence-type-icon" /></q-item-section>
+              <q-item-section avatar><q-icon :name="fileTypeIcon(file.MIME_TYPE)" class="evidence-type-icon" /></q-item-section>
               <q-item-section><q-item-label>{{ file.FILE_NAME }}</q-item-label><q-item-label caption>{{ formatFileSize(file.FILE_SIZE) }}</q-item-label></q-item-section>
-              <q-item-section side><q-btn flat round dense icon="mdi-download" class="evidence-download-btn" :loading="downloadingEvidence===file.ID" :aria-label="`Descargar ${file.FILE_NAME}`" @click="downloadEvidence(file)" /></q-item-section>
+              <q-item-section side><div class="row no-wrap"><q-btn flat round dense icon="mdi-eye-outline" class="evidence-download-btn" :loading="openingEvidence===file.ID" :aria-label="`Ver ${file.FILE_NAME}`" @click="openEvidence(file)"><q-tooltip>Ver adjunto</q-tooltip></q-btn><q-btn flat round dense icon="mdi-download" class="evidence-download-btn" :loading="downloadingEvidence===file.ID" :aria-label="`Descargar ${file.FILE_NAME}`" @click="downloadEvidence(file)"><q-tooltip>Descargar</q-tooltip></q-btn><q-btn v-if="canDeleteAttachments" flat round dense icon="mdi-trash-can-outline" class="attachment-delete-btn" :loading="deletingAttachment===file.ID" :aria-label="`Eliminar ${file.FILE_NAME}`" @click="deleteAttachment(file)" /></div></q-item-section>
             </q-item>
           </q-list>
-          <q-card-section v-else class="text-caption text-grey-7">Esta incidencia no tiene evidencias adjuntas.</q-card-section>
+          <q-card-section v-else class="text-caption text-grey-7">Esta incidencia no tiene archivos adjuntos.</q-card-section>
         </q-card>
 
         <q-card flat bordered class="q-mb-md" v-if="incidencia.PHPVTA">
@@ -254,10 +264,67 @@ const cierreInfoDialog = ref(false)
 const editarResponsable = ref(false)
 const nuevoResponsable = ref('')
 const downloadingEvidence = ref(null)
+const openingEvidence = ref(null)
+const deletingAttachment = ref(null)
+const uploadingAttachments = ref(false)
+const attachmentFiles = ref(null)
+const canManageClosedAttachments = computed(()=>incidencia.value?.ESTADOINCD==='21' && (auth.isAdmin || auth.usuario===incidencia.value?.USRENC))
+const canDeleteAttachments = computed(()=>['22','34'].includes(incidencia.value?.ESTADOINCD) || canManageClosedAttachments.value)
+const canAddAttachments = computed(()=>canDeleteAttachments.value)
+const blockedAttachmentExtensions=new Set(['exe','com','bat','cmd','msi','msp','scr','pif','cpl','jar','ps1','psm1','vbs','vbe','js','jse','wsf','wsh','hta','reg','lnk','scf','sh','bash','apk','app','dmg','iso'])
 
 function formatFileSize(value) {
   const bytes=Number(value || 0)
   return bytes >= 1024*1024 ? `${(bytes/1024/1024).toFixed(1)} MB` : `${Math.max(1,Math.round(bytes/1024))} KB`
+}
+
+function fileTypeIcon(type='') {
+  if(type==='application/pdf')return 'mdi-file-pdf-box'
+  if(type.startsWith('video/'))return 'mdi-file-video-outline'
+  if(type==='application/vnd.ms-outlook'||type==='message/rfc822')return 'mdi-email-outline'
+  if(type.startsWith('image/'))return 'mdi-file-image-outline'
+  if(type.includes('sheet')||type.includes('excel'))return 'mdi-file-excel-outline'
+  if(type.includes('word'))return 'mdi-file-word-outline'
+  return 'mdi-file-document-outline'
+}
+
+function cleanRemoteError(error){return String(error?.message||error).replace(/^Error invoking remote method '[^']+':\s*/,'').replace(/^Error:\s*/,'')}
+
+async function uploadAttachments(files) {
+  const selected=Array.from(files||[]);attachmentFiles.value=null
+  if(!selected.length)return
+  const existing=incidencia.value.EVIDENCE||[]
+  if(existing.length+selected.length>5){$q.notify({type:'warning',message:'La incidencia puede tener como máximo 5 archivos.'});return}
+  let total=existing.reduce((sum,file)=>sum+Number(file.FILE_SIZE||0),0)
+  for(const file of selected){
+    const extension=file.name.includes('.')?file.name.split('.').pop().toLowerCase():''
+    if(!extension||blockedAttachmentExtensions.has(extension)){$q.notify({type:'warning',message:`${file.name}: formato no seguro para adjuntar.`});return}
+    const isVideo=file.type.startsWith('video/')||['mp4','mov','avi','mkv','webm','wmv','m4v'].includes(extension)
+    const max=isVideo?25*1024*1024:10*1024*1024
+    if(!file.size||file.size>max){$q.notify({type:'warning',message:`${file.name}: excede el tamaño permitido.`});return}
+    total+=file.size
+  }
+  if(total>50*1024*1024){$q.notify({type:'warning',message:'Los archivos no pueden superar 50 MB en total.'});return}
+  uploadingAttachments.value=true
+  try{
+    const payload=await Promise.all(selected.map(async file=>({name:file.name,type:file.type||'application/octet-stream',data:new Uint8Array(await file.arrayBuffer())})))
+    await odoo.addEvidence(Number(id),payload)
+    incidencia.value.EVIDENCE=await odoo.listEvidence(Number(id))
+    $q.notify({type:'positive',message:'Archivos agregados correctamente.'})
+  }catch(error){$q.notify({type:'negative',message:cleanRemoteError(error),timeout:7000})}
+  finally{uploadingAttachments.value=false}
+}
+
+function deleteAttachment(file) {
+  $q.dialog({title:'Eliminar archivo',message:`¿Desea eliminar ${file.FILE_NAME}?`,cancel:true,persistent:true}).onOk(async()=>{
+    deletingAttachment.value=file.ID
+    try{
+      await odoo.deleteEvidence(Number(id),Number(file.ID))
+      incidencia.value.EVIDENCE=await odoo.listEvidence(Number(id))
+      $q.notify({type:'positive',message:'Archivo eliminado.'})
+    }catch(error){$q.notify({type:'negative',message:cleanRemoteError(error),timeout:7000})}
+    finally{deletingAttachment.value=null}
+  })
 }
 
 async function downloadEvidence(file) {
@@ -265,6 +332,13 @@ async function downloadEvidence(file) {
   try { await odoo.downloadEvidence({id:Number(id),evidenceId:Number(file.ID)}) }
   catch(err) { $q.notify({type:'negative',message:err.message || 'No se pudo descargar la evidencia.'}) }
   finally { downloadingEvidence.value=null }
+}
+
+async function openEvidence(file) {
+  openingEvidence.value=file.ID
+  try { await odoo.openEvidence({id:Number(id),evidenceId:Number(file.ID)}) }
+  catch(err) { $q.notify({type:'negative',message:cleanRemoteError(err)||'No se pudo abrir el adjunto.',timeout:7000}) }
+  finally { openingEvidence.value=null }
 }
 
 const fmtFactura = computed(() => {
@@ -317,9 +391,11 @@ function openCierreInfo() {
   cierreInfoDialog.value = true
 }
 
-function onCierreSaved() {
+async function onCierreSaved() {
   cierreDialog.value = false
-  incidencia.value.ESTADOINCD = '21'
+  const data = await store.visualizar(id)
+  incidencia.value = data.header
+  detalles.value = data.details || []
   $q.notify({ type: 'positive', message: 'Incidencia cerrada correctamente' })
 }
 
@@ -357,10 +433,14 @@ async function guardarResponsable() {
 </script>
 
 <style scoped>
-.incident-detail { --origin-color:#668444; --origin-icon:#536f34; --origin-soft:#eaf0dc; container-type:inline-size; box-sizing:border-box; width:100%; max-width:1400px; margin:auto; position:relative; height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; color:#2c382e; }
+.incident-detail { --origin-color:#668444; --origin-icon:#536f34; --origin-soft:#eaf0dc; container-type:inline-size; box-sizing:border-box; width:100%; max-width:1400px; margin:auto; position:relative; height:100dvh; min-height:0; overflow-x:hidden; overflow-y:scroll; scrollbar-gutter:stable; overscroll-behavior:contain; display:flex; flex-direction:column; color:#2c382e; }
+.incident-detail::-webkit-scrollbar { width:10px; }
+.incident-detail::-webkit-scrollbar-track { background:#f0f3eb; }
+.incident-detail::-webkit-scrollbar-thumb { background:#a8b796; border:2px solid #f0f3eb; border-radius:8px; }
+.incident-detail::-webkit-scrollbar-thumb:hover { background:#82966b; }
 .incident-detail.detail-origin-odoo { --origin-color:#d96f4c; --origin-icon:#b8583b; --origin-soft:#fff0e9; }
 .detail-heading { flex-shrink:0; gap:12px; flex-wrap:wrap; }
-.detail-body { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:16px; flex:1; min-height:0; overflow:hidden; }
+.detail-body { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); align-items:start; gap:16px; flex:none; min-height:0; overflow:visible; padding-bottom:8px; }
 .detail-main { min-height:0; align-self:start; overflow:visible; }
 .panel-heading { flex-shrink:0; display:flex; align-items:center; gap:8px; min-height:48px; padding:12px 16px; background:#f5f7f2; border-bottom:1px solid #e4e9df; color:#3d4d34; font-size:13px; font-weight:600; }
 .panel-heading .q-icon { font-size:18px; color:#768664; }
@@ -369,8 +449,8 @@ async function guardarResponsable() {
 .detail-main-content .incident-reason { max-height:none; overflow:visible; padding-top:8px; font-size:13px; }
 .detail-main-content .contact-details { padding-top:8px; }
 .products-card > .detail-section-title { min-height:48px; }
-.detail-sidebar { display:flex; flex-direction:column; min-height:0; gap:14px; overflow:hidden; }
-.products-card { flex:1; min-height:180px; display:flex; flex-direction:column; }
+.detail-sidebar { display:flex; flex-direction:column; min-height:0; gap:14px; overflow:visible; }
+.products-card { min-height:300px; max-height:calc(100dvh - 350px); display:flex; flex-direction:column; }
 .products-card > .detail-section-title, .products-card > .detail-total { flex-shrink:0; }
 .overview { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); flex-shrink:0; border:1px solid #dbe3d5; border-left:4px solid var(--origin-color); border-radius:12px; background:#fff; margin-bottom:16px; overflow:hidden; box-shadow:0 5px 16px rgba(57,75,43,.07); }
 .overview-general, .overview-contact { padding:12px 16px; }
@@ -398,6 +478,9 @@ async function guardarResponsable() {
 .origin-badge { min-width:52px; padding:4px 8px; justify-content:center; border-radius:4px; color:#fff; font-size:9px; font-weight:700; letter-spacing:.5px; box-shadow:0 1px 2px rgba(38,51,34,.14); }
 .origin-badge.origin-speed { background:#668444; }
 .origin-badge.origin-odoo { background:#d96f4c; }
+.detail-stage-badge { padding:4px 8px; border-radius:8px; font-size:9px; font-weight:700; text-transform:uppercase; }
+.detail-stage-badge.stage-pre { color:#76501d; background:#f7e5b8; }
+.detail-stage-badge.stage-post { color:#405b2e; background:#e5edd9; }
 .count-badge { background:var(--origin-soft); color:var(--origin-icon); }
 .detail-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .detail-back-btn { color:#536746; background:#edf2e7; }
@@ -407,7 +490,7 @@ async function guardarResponsable() {
 .action-reopen { color:#61794a; background:#f8faf5; }
 .action-close { color:#fff; background:var(--origin-color); }
 .action-view-close { color:var(--origin-color); background:#fff; }
-.action-history { color:#64725d; }
+.action-history { color:#64725d; background:#fff; }
 .dialog-cancel-btn { min-width:88px; height:38px; color:#687263; border-radius:7px; }
 .dialog-save-btn { min-width:104px; height:38px; color:#fff; background:#58773b; border-radius:7px; }
 .incident-detail :deep(.q-card) { border-color:#dbe3d5; border-radius:12px; overflow:hidden; background:#fff; box-shadow:0 5px 16px rgba(57,75,43,.07); }
@@ -416,12 +499,19 @@ async function guardarResponsable() {
 .incident-detail :deep(.text-body2) { overflow-wrap:anywhere; }
 .evidence-type-icon,.evidence-download-btn { color:var(--origin-color); }
 .currency-chip { color:var(--origin-icon); background:var(--origin-soft); font-weight:600; }
-.evidence-card { margin-top:14px; border-color:#dbe3d5 !important; background:#fff; }
+.evidence-card { margin-top:14px; margin-bottom:14px !important; border-color:#dbe3d5 !important; background:#fff; }
 .evidence-card > .detail-section-title { min-height:54px; padding:9px 14px; border-left:4px solid var(--origin-color); background:#fff; }
 .evidence-card > .q-list { padding:6px 10px; background:#fff; }
 .evidence-card :deep(.q-item) { min-height:52px; padding:8px 6px; border-radius:8px; }
 .evidence-card :deep(.q-item:hover) { background:#fbfcf8; }
 .evidence-card > .q-card__section:last-child:not(.detail-section-title) { padding:14px 16px; }
+.attachment-editor { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid #e5e9e1; background:#fbfcf9; }
+.attachment-picker { flex:1; min-height:42px; padding:0 10px; border:1px dashed #bcc9b0; border-radius:8px; background:#fff; }
+.attachment-picker :deep(.q-field__control),.attachment-picker :deep(.q-field__marginal) { min-height:40px; height:40px; }
+.attachment-picker :deep(.q-field__native) { color:var(--origin-icon); font-size:11px; font-weight:600; }
+.attachment-picker :deep(.q-icon) { color:var(--origin-color); }
+.attachment-editor > span { max-width:170px; color:#818a7a; font-size:9px; line-height:1.35; }
+.attachment-delete-btn { color:#a25b4e; }
 .incident-reason { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.7; max-height:220px; overflow-y:auto; }
 .detail-products { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
 .detail-product { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:10px; padding:14px 12px; border-bottom:1px solid #edf0e8; }
@@ -438,6 +528,6 @@ async function guardarResponsable() {
 .empty-products { padding:40px 20px; text-align:center; color:#8a9582; line-height:2; }
 @container (max-width:1100px) { .overview-fields { grid-template-columns:repeat(3,minmax(0,1fr)); } .detail-body { grid-template-columns:minmax(0,1fr) minmax(340px,1fr); } }
 @container (max-width:850px) { .overview { grid-template-columns:1fr; } .overview-contact { border-left:0; border-top:1px solid #e8ece3; } .overview-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .detail-body { flex:none; display:block; overflow-y:auto; } .detail-main { overflow:hidden; } .detail-main-content { overflow:visible; } .detail-sidebar { overflow:visible; margin-top:16px; } .products-card { flex:none; height:360px; } }
-@media(max-width:900px) { .incident-detail { overflow-y:auto; } }
+@media(max-width:900px) { .incident-detail { overflow-y:scroll; } .products-card { max-height:420px; } }
 @media(max-width:599px) { .incident-detail { padding:16px; } .detail-actions { width:100%; } .detail-total { flex-wrap:wrap; } .detail-product { grid-template-columns:minmax(0,1fr) auto; } .product-index { display:none; } }
 </style>
