@@ -1,35 +1,76 @@
 <template>
-  <div class="pernito" :class="{ 'pernito--compact': mascot.hidden, 'pernito--shake': shaking }">
-    <canvas
-      ref="canvas"
-      class="pernito-canvas"
-      :width="W * SCALE"
-      :height="H * SCALE"
-      title="Pernito"
-      @click="mascot.greet()"
-    />
-    <div v-if="!mascot.hidden" class="pernito-text">
-      <span>{{ typed }}</span><span class="pernito-cursor" />
-    </div>
-    <button
-      class="pernito-toggle"
-      type="button"
-      :aria-label="mascot.hidden ? 'Mostrar mensajes de Pernito' : 'Ocultar mensajes de Pernito'"
-      @click="mascot.toggleHidden()"
-    >
-      <q-icon :name="mascot.hidden ? 'mdi-chevron-left' : 'mdi-chevron-right'" size="16px" />
-    </button>
+  <div
+    ref="root"
+    class="pernito"
+    :class="{ 'pernito--shake': shaking, 'pernito--dragging': dragging }"
+    :style="pos ? { left: pos.x + 'px', top: pos.y + 'px', right: 'auto', bottom: 'auto' } : null"
+    title="Pernito · arrástralo para moverlo"
+    @pointerdown="onPointerDown"
+  >
+    <div v-if="speaking" :key="mascot.seq" class="pernito-say" :class="{ 'pernito-say--left': sayLeft }">{{ mascot.message }}</div>
+    <canvas ref="canvas" class="pernito-canvas" :width="W * SCALE" :height="H * SCALE" />
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMascotStore } from 'stores/mascot'
 
 const mascot = useMascotStore()
+const root = ref(null)
 const canvas = ref(null)
-const typed = ref('')
 const shaking = ref(false)
+// Solo habla cuando el usuario le hace clic.
+const speaking = computed(() => mascot.mood === 'hola' && !!mascot.message)
+
+// Arrastrar para moverlo; la posición se guarda en esta PC.
+const POS_KEY = 'pernito-pos'
+const pos = ref(readPos())
+const dragging = ref(false)
+const sayLeft = computed(() => !!pos.value && pos.value.x < window.innerWidth / 2)
+let drag = null
+
+function readPos() {
+  try {
+    const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null')
+    return Number.isFinite(p?.x) && Number.isFinite(p?.y) ? p : null
+  } catch { return null }
+}
+function clamp(p) {
+  const el = root.value
+  const w = el?.offsetWidth || 60, h = el?.offsetHeight || 32
+  return {
+    x: Math.min(Math.max(4, p.x), window.innerWidth - w - 4),
+    y: Math.min(Math.max(4, p.y), window.innerHeight - h - 4)
+  }
+}
+function onPointerDown(e) {
+  if (e.button !== 0) return
+  const rect = root.value.getBoundingClientRect()
+  drag = { startX: e.clientX, startY: e.clientY, dx: e.clientX - rect.left, dy: e.clientY - rect.top, moved: false }
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp, { once: true })
+}
+function onPointerMove(e) {
+  if (!drag) return
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return
+  drag.moved = true
+  dragging.value = true
+  pos.value = clamp({ x: e.clientX - drag.dx, y: e.clientY - drag.dy })
+}
+function onPointerUp() {
+  window.removeEventListener('pointermove', onPointerMove)
+  if (drag?.moved) {
+    try { localStorage.setItem(POS_KEY, JSON.stringify(pos.value)) } catch { /* sin almacenamiento */ }
+  } else {
+    mascot.greet()
+  }
+  drag = null
+  dragging.value = false
+}
+function onResize() {
+  if (pos.value) pos.value = clamp(pos.value)
+}
 
 const W = 26
 const H = 14
@@ -38,7 +79,7 @@ const SCALE = 3
 const COLORS = {
   S: '#a7b2bd', s: '#6b7785', t: '#c8d1da', H: '#FEC800', h: '#C99A00', K: '#0b2440',
   G: '#3d4650', q: '#8a96a3', L: '#e3f1ff', b: '#1f5fa8', l: '#9fb0c0', V: '#2f9e55',
-  R: '#E24B4A', D: '#9C6B3C', v: '#c9d1d9', d: '#85B7EB'
+  R: '#E24B4A', D: '#9C6B3C', v: '#c9d1d9', d: '#85B7EB', o: '#27313b', z: '#5b8fd1'
 }
 
 const SPIN = [
@@ -81,6 +122,7 @@ function scene(o) {
       set(x, y, i === sc.p % 8 ? 'b' : i === (sc.p + 7) % 8 ? 'l' : 'L'))
   }
   if (sc.type === 'ok') [[17, 5], [18, 6], [19, 5], [20, 4], [21, 3]].forEach(([x, y]) => set(x, y, 'V'))
+  if (sc.type === 'off') for (let y = 3; y <= 6; y++) for (let x = 16; x <= 21; x++) set(x, y, 'o')
   if (sc.type === 'err') [[17, 3], [20, 3], [18, 4], [19, 4], [18, 5], [19, 5], [17, 6], [20, 6]].forEach(([x, y]) => set(x, y, 'R'))
 
   for (let y = 8; y <= 11; y++) for (let x = 4; x <= 7; x++) P(x, y, (y + (o.ph || 0)) % 2 ? 's' : 'S')
@@ -111,6 +153,7 @@ function scene(o) {
     const eye = o.eyes || 'n'
     ;[2, 7].forEach(ex => {
       if (eye === 'n') { P(ex + 1, 3, 'K'); P(ex + 2, 3, 'K'); P(ex + 1, 4, 'K'); P(ex + 2, 4, 'K') }
+      if (eye === 'l') { P(ex, 3, 'K'); P(ex + 1, 3, 'K'); P(ex, 4, 'K'); P(ex + 1, 4, 'K') }
       if (eye === 'r') { P(ex + 2, 3, 'K'); P(ex + 3, 3, 'K'); P(ex + 2, 4, 'K'); P(ex + 3, 4, 'K') }
       if (eye === 'c') { P(ex + 1, 4, 'K'); P(ex + 2, 4, 'K') }
       if (eye === 'h') { P(ex, 4, 'K'); P(ex + 1, 3, 'K'); P(ex + 2, 4, 'K') }
@@ -119,6 +162,7 @@ function scene(o) {
 
     const m = o.mouth || 'n'
     if (m === 'n') { P(5, 5, 's'); P(6, 5, 's') }
+    if (m === 'o') { P(5, 5, 'K'); P(6, 5, 'K') }
     if (m === 'smile') { P(4, 5, 'K'); P(5, 6, 'K'); P(6, 6, 'K'); P(7, 5, 'K') }
     if (m === 'frown') { P(4, 6, 'K'); P(5, 5, 'K'); P(6, 5, 'K'); P(7, 6, 'K') }
 
@@ -141,15 +185,41 @@ function scene(o) {
     if (al === 'head') { P(0, 3, 'S'); P(0, 2, 'S'); P(1, 1, 'S') }
   }
   if (o.sweat !== undefined) set(0, 1 + o.sweat % 3, 'd')
+  // Zzz al dormir: una Z que sube y se desplaza.
+  if (o.zz !== undefined) {
+    const k = o.zz % 6, zx = 12 + Math.floor(k / 3), zy = (k < 3 ? 3 : 1) - (k % 2)
+    ;[[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]].forEach(([dx, dy]) => set(zx + dx, zy + dy, 'z'))
+  }
+  // Notita musical al bailar.
+  if (o.note !== undefined) {
+    const nx = 18 + (o.note % 3)
+    ;[[1, 0], [2, 0], [1, 1], [0, 1]].forEach(([dx, dy]) => set(nx + dx, dy, 'z'))
+  }
   return g
 }
 
-// Tareas que Pernito alterna mientras no pasa nada.
+// Tareas que Pernito alterna mientras no pasa nada (w = qué tan seguido aparece).
+const LINES = { type: 'lines', n: 16 }
+const LOOK = ['n', 'l', 'n', 'r']
 const ACTS = [
-  { n: 28, f: f => ({ eyes: 'r', armR: f % 2 ? 'typeA' : 'typeB', screen: { type: 'lines', n: Math.floor(f / 1.2) % 21 } }) },
-  { n: 22, f: f => ({ eyes: 'r', armR: 'mouse', screen: { type: 'check', k: Math.floor(f / 4) % 5 } }) },
-  { n: 16, f: f => ({ eyes: f % 8 < 5 ? 'h' : 'c', mouth: 'smile', armR: 'mug', steam: f, screen: { type: 'lines', n: 16 } }) }
+  { w: 4, n: 28, f: f => ({ eyes: 'r', armR: f % 2 ? 'typeA' : 'typeB', screen: { type: 'lines', n: Math.floor(f / 1.2) % 21 } }) },
+  { w: 3, n: 22, f: f => ({ eyes: 'r', armR: 'mouse', screen: { type: 'check', k: Math.floor(f / 4) % 5 } }) },
+  { w: 2, n: 16, f: f => ({ eyes: f % 8 < 5 ? 'h' : 'c', mouth: 'smile', armR: 'mug', steam: f, screen: LINES }) },
+  { w: 2, n: 14, f: f => ({ eyes: LOOK[Math.floor(f / 3) % 4], screen: LINES }) },
+  { w: 1, n: 10, f: f => (f > 2 && f < 8 ? { eyes: 'c', mouth: 'o', armL: 'up', armR: 'up', screen: LINES } : { screen: LINES }) },
+  { w: 1, n: 14, f: f => ({ eyes: 'h', mouth: 'smile', jump: f % 2, armL: f % 2 ? 'up' : 'down', armR: f % 2 ? 'down' : 'up', note: f, screen: LINES }) },
+  { w: 1, n: 28, f: f => ({ eyes: 'c', zz: Math.floor(f / 2), screen: { type: 'off' } }) },
+  { w: 1, n: 16, f: f => ({ spin: f, ph: f, screen: LINES }) }
 ]
+const TOTAL_W = ACTS.reduce((sum, a) => sum + a.w, 0)
+function nextAct(current) {
+  let next = current
+  while (next === current) {
+    let r = Math.random() * TOTAL_W
+    next = ACTS.findIndex(a => (r -= a.w) < 0)
+  }
+  return next
+}
 const MOODS = {
   think: { speed: 110, f: f => ({ spin: f, ph: Math.floor(f / 2), jump: Math.floor(f / 8) % 2 === 1 && f % 8 < 2, screen: { type: 'load', p: Math.floor(f / 1.5) } }) },
   ok: { speed: 220, f: f => ({ eyes: 'h', mouth: 'smile', jump: f % 2, armR: 'up', armL: 'up', screen: { type: 'ok' } }) },
@@ -157,11 +227,11 @@ const MOODS = {
   hola: { speed: 260, f: f => ({ eyes: 'h', mouth: 'smile', armL: f % 2 ? 'wave' : 'up', armR: 'down', screen: { type: 'lines', n: 16 } }) }
 }
 
-let frame = 0, act = 0, loop = null, typeTimer = null, tipTimer = null
+let frame = 0, act = 0, loop = null
 
 function currentFrame() {
   if (mascot.mood === 'work') {
-    const a = ACTS[act % ACTS.length]
+    const a = ACTS[act]
     const o = a.f(frame)
     if (frame % 14 === 9 && o.eyes === 'r') o.eyes = 'c'
     return o
@@ -186,26 +256,15 @@ function start() {
   loop = setInterval(() => {
     if (document.hidden) return
     frame++
-    if (mascot.mood === 'work' && frame >= ACTS[act % ACTS.length].n) { act++; frame = 0 }
+    if (mascot.mood === 'work' && frame >= ACTS[act].n) { act = nextAct(act); frame = 0 }
     paint()
   }, speed)
-}
-
-function typeMessage(text) {
-  clearInterval(typeTimer)
-  typed.value = ''
-  let i = 0
-  typeTimer = setInterval(() => {
-    typed.value = text.slice(0, ++i)
-    if (i >= text.length) clearInterval(typeTimer)
-  }, 30)
 }
 
 watch(() => mascot.seq, () => {
   frame = 0
   paint()
   start()
-  typeMessage(mascot.message)
   if (mascot.mood === 'err') {
     shaking.value = false
     requestAnimationFrame(() => { shaking.value = true })
@@ -214,84 +273,56 @@ watch(() => mascot.seq, () => {
 
 onMounted(() => {
   mascot.wire()
-  mascot.greet()
   paint()
   start()
-  tipTimer = setInterval(() => mascot.nextTip(), 25000)
+  onResize()
+  window.addEventListener('resize', onResize)
 })
 
 onBeforeUnmount(() => {
   clearInterval(loop)
-  clearInterval(typeTimer)
-  clearInterval(tipTimer)
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('pointermove', onPointerMove)
 })
 </script>
 
 <style scoped>
 .pernito {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: 14px;
+  bottom: 12px;
   z-index: 1500;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(460px, calc(100vw - 92px));
-  padding: 6px 6px 6px 10px;
-  background: #003968;
-  border-radius: 10px;
-  box-shadow: 0 6px 18px rgba(0, 32, 64, 0.28);
+  cursor: grab;
   user-select: none;
+  touch-action: none;
 }
-.pernito--compact { gap: 4px; }
+.pernito--dragging { cursor: grabbing; }
 .pernito-canvas {
-  flex: 0 0 auto;
+  display: block;
   width: 78px;
   height: 42px;
   image-rendering: pixelated;
-  cursor: pointer;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
 }
-.pernito-text {
-  min-width: 0;
-  overflow: hidden;
+.pernito-say {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
   white-space: nowrap;
-  text-overflow: ellipsis;
-  color: #fff;
+  color: #003968;
   font-family: Consolas, 'Cascadia Mono', monospace;
-  font-size: 12.5px;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  pointer-events: none;
 }
-.pernito-cursor {
-  display: inline-block;
-  width: 7px;
-  height: 13px;
-  margin-left: 2px;
-  vertical-align: -2px;
-  background: #FEC800;
-  animation: pernito-blink 1s steps(1) infinite;
-}
-.pernito-toggle {
-  display: grid;
-  place-items: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: rgba(255, 255, 255, 0.7);
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.pernito-toggle:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.pernito-say--left { right: auto; left: 0; }
+.pernito-say { animation: pernito-pop .2s ease-out; }
+@keyframes pernito-pop { from { opacity: 0; transform: translateY(4px); } }
 .pernito--shake { animation: pernito-shake 0.1s linear 8; }
-@keyframes pernito-blink { 50% { opacity: 0; } }
 @keyframes pernito-shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-3px); }
   75% { transform: translateX(3px); }
-}
-@media (max-width: 599px) {
-  .pernito { right: 8px; bottom: 8px; }
-  .pernito-text { font-size: 11.5px; }
 }
 </style>

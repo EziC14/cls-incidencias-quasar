@@ -121,7 +121,7 @@ const navItems = computed(() => {
   const items = [
     { icon: 'mdi-format-list-bulleted', label: 'Ver Incidencias', to: '/inc-corp/listar' },
     { icon: 'mdi-truck-fast-outline', label: 'ATC Postentrega', to: '/inc-odoo/registrar' },
-    { icon: 'mdi-package-variant-closed-alert', label: 'ATC Preentrega', to: '/inc-odoo/preentrega' },
+    { icon: 'mdi-package-variant-closed', label: 'ATC Preentrega', to: '/inc-odoo/preentrega' },
   ]
   if (auth.isAdmin) {
     items.push({

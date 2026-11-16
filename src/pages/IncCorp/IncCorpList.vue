@@ -884,7 +884,7 @@ async function executeAnular() {
 .list-heading :deep(.q-btn__content) { flex-wrap:nowrap; gap:6px; white-space:nowrap; }
 .filter-card { max-width:100%; margin-bottom:16px; border:1px solid #dbe3d5; border-left:4px solid #688548; border-radius:12px; overflow:hidden; background:#fff; box-shadow:0 5px 16px rgba(57,75,43,.07); }
 .clear-filter { color:#657855; }
-.filter-body { display:grid; grid-template-columns:36px 138px minmax(220px,1.6fr) 130px 155px minmax(165px,1fr) 46px 150px; align-items:center; gap:8px; padding:10px 12px; }
+.filter-body { display:grid; grid-template-columns:36px 128px 140px minmax(180px,1.4fr) 120px 150px minmax(150px,1fr) 46px 132px; align-items:center; gap:8px; padding:10px 12px; }
 .filter-indicator { display:grid; place-items:center; width:36px; height:40px; color:#536f34; background:#eaf0dc; border-radius:9px; font-size:20px; }
 .filter-indicator .q-btn { width:36px; height:40px; }
 .filter-row { display:contents; }
@@ -983,7 +983,7 @@ async function executeAnular() {
 .incident-date strong { color:#4b584c; font-size:11px; }
 .incident-date span { margin-top:3px; }
 .incident-amount { color:#3f5d2a; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-@container (max-width:1250px) { .filter-body { grid-template-columns:36px 108px minmax(155px,1.5fr) 104px 120px minmax(120px,1fr) 42px 126px; gap:6px; } .incidence-row { grid-template-columns:minmax(220px,1.7fr) minmax(120px,1fr) minmax(125px,1fr) 100px 105px; gap:12px; } }
+@container (max-width:1250px) { .filter-body { grid-template-columns:36px 104px 118px minmax(140px,1.4fr) 100px 120px minmax(115px,1fr) 42px 120px; gap:6px; } .incidence-row { grid-template-columns:minmax(220px,1.7fr) minmax(120px,1fr) minmax(125px,1fr) 100px 105px; gap:12px; } }
 @container (max-width:850px) { .filter-body { grid-template-columns:36px repeat(2,minmax(0,1fr)); } .filter-indicator { grid-row:span 3; align-self:stretch; height:auto; } .search-filter-action,.advanced-filter-action { width:100%; } .incidence-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; } .incident-client { grid-column:1/-1; } }
 @media(max-width:900px) { .advanced-filter-dialog { width:calc(100vw - 20px); } .advanced-filter-header { padding:14px 16px; } .advanced-filter-content { padding:18px 16px; grid-template-columns:1fr; gap:20px; } .general-filter-section,.document-filter-section { grid-column:auto; } .advanced-fields-grid,.general-fields,.document-fields,.date-fields,.speed-fields { grid-template-columns:1fr; } .general-fields .wide-field,.general-fields > :nth-child(4),.general-fields > :nth-child(5) { grid-column:auto; } .advanced-filter-footer { padding:10px 14px; } .advanced-filter-actions { width:100%; display:grid; grid-template-columns:1fr 1fr; } .filter-cancel-btn,.filter-apply-btn { width:100%; } }
 @media(max-width:800px) { .list-shell { padding:14px; } .list-heading { align-items:flex-start; gap:8px; } .filter-body { grid-template-columns:1fr; } .filter-indicator { display:none; } .incident-card-header { padding:8px 10px; } .incident-header-icon { display:none; } .incidence-row { grid-template-columns:1fr; padding:12px; } }

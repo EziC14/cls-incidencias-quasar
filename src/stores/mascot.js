@@ -4,7 +4,7 @@ import { useIncidentStore } from './incident'
 import { useOdooStore } from './odoo'
 
 // Acciones de los stores que hacen reaccionar a Pernito.
-// think: mensaje mientras trabaja · ok: mensaje al terminar bien (sin ok vuelve a trabajar).
+// Pernito solo cambia de animación; el texto únicamente aparece al hacerle clic.
 const ODOO_ACTIONS = {
   search: { think: 'Buscando el PICK en Odoo...', ok: 'PICK encontrado. Revisa los datos' },
   save: { think: 'Guardando la incidencia...', ok: 'Incidencia registrada. Buen trabajo' },
@@ -31,23 +31,11 @@ const INCIDENT_ACTIONS = {
   guardarAsignacion: { think: 'Guardando asignación...', ok: 'Asignación guardada' }
 }
 
-const TIPS = [
-  'Revisando incidencias pendientes...',
-  'Tip: filtra por Preentrega o Postentrega en el listado',
-  'Tip: puedes exportar el listado a Excel',
-  'Tip: adjunta fotos o correos al cerrar una incidencia',
-  'Ordenando los pendientes del día...'
-]
-
 function cleanError(error) {
   const text = String(error?.message || error || 'Algo salió mal')
     .replace(/^Error invoking remote method '[^']+':\s*/, '')
     .replace(/^Error:\s*/, '')
   return text.length > 90 ? `${text.slice(0, 87)}...` : text
-}
-
-function readHidden() {
-  try { return localStorage.getItem('pernito-hidden') === '1' } catch { return false }
 }
 
 export const useMascotStore = defineStore('mascot', {
@@ -56,8 +44,8 @@ export const useMascotStore = defineStore('mascot', {
     message: '',
     seq: 0,
     pending: 0,
-    hidden: readHidden(),
-    tipIndex: 0,
+    greetCount: 0,
+    lastPhrase: '',
     _timer: null,
     _wired: false
   }),
@@ -73,18 +61,25 @@ export const useMascotStore = defineStore('mascot', {
     },
     backToWork() {
       if (this.pending > 0) return
-      this.say('work', TIPS[this.tipIndex++ % TIPS.length])
-    },
-    nextTip() {
-      if (this.mood === 'work' && this.pending === 0) this.say('work', TIPS[this.tipIndex++ % TIPS.length])
+      this.say('work', '')
     },
     greet() {
       const user = useAuthStore().usuario
-      this.say('hola', user ? `Hola, ${user}. Soy Pernito, aquí te acompaño` : 'Hola, soy Pernito')
-    },
-    toggleHidden() {
-      this.hidden = !this.hidden
-      try { localStorage.setItem('pernito-hidden', this.hidden ? '1' : '0') } catch { /* sin almacenamiento */ }
+      // El primer clic saluda; luego una frase corta al azar sin repetir la anterior.
+      const phrases = [
+        '¡Hola!', '¿Qué tal?', 'Aquí ando', 'Todo en orden', 'Bien ajustado',
+        'A la orden', 'Un cafecito...', 'Sin fallas', 'Firme aquí', '¡Vamos!',
+        'Revisando...', 'Todo bajo control', '¿Otro PICK?', 'Cero tuercas sueltas',
+        'Dale nomás', 'Aquí estoy', 'Enroscado y listo', 'Buen trabajo'
+      ]
+      let text
+      if (this.greetCount === 0) text = user ? `Hola, ${user}` : '¡Hola!'
+      else {
+        do { text = phrases[Math.floor(Math.random() * phrases.length)] } while (text === this.lastPhrase)
+      }
+      this.greetCount++
+      this.lastPhrase = text
+      this.say('hola', text, 2500)
     },
     // Escucha las acciones de los stores; se llama una sola vez.
     wire() {
