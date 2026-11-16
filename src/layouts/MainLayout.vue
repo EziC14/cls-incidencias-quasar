@@ -100,6 +100,7 @@
     >
       <router-view />
     </q-page-container>
+    <PernitoMascot />
   </q-layout>
 </template>
 
@@ -107,6 +108,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from 'stores/auth'
+import PernitoMascot from 'components/PernitoMascot.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -118,9 +120,8 @@ const expandedSections = ref({})
 const navItems = computed(() => {
   const items = [
     { icon: 'mdi-format-list-bulleted', label: 'Ver Incidencias', to: '/inc-corp/listar' },
-    { icon: 'mdi-plus-circle-outline', label: 'Registrar ATC', to: '/inc-corp/registrar' },
-    { icon: 'mdi-package-variant', label: 'Registro ATC ODOO', to: '/inc-odoo/registrar' },
-    { icon: 'mdi-truck-outline', label: 'Registrar LGST', to: '/inc-log/registrar' },
+    { icon: 'mdi-truck-fast-outline', label: 'ATC Postentrega', to: '/inc-odoo/registrar' },
+    { icon: 'mdi-package-variant-closed-alert', label: 'ATC Preentrega', to: '/inc-odoo/preentrega' },
   ]
   if (auth.isAdmin) {
     items.push({
