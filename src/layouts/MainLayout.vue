@@ -122,6 +122,7 @@ const navItems = computed(() => {
     { icon: 'mdi-format-list-bulleted', label: 'Ver Incidencias', to: '/inc-corp/listar' },
     { icon: 'mdi-truck-fast-outline', label: 'ATC Postentrega', to: '/inc-odoo/registrar' },
     { icon: 'mdi-package-variant-closed', label: 'ATC Preentrega', to: '/inc-odoo/preentrega' },
+    { icon: 'mdi-file-document-edit-outline', label: 'Registro Speed', to: '/speed/registrar' },
   ]
   if (auth.isAdmin) {
     items.push({
