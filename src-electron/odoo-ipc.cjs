@@ -4,6 +4,7 @@ const odbc = require('odbc')
 const { randomUUID } = require('crypto')
 const source = require('./odoo-source.cjs')
 const persistence = require('./odoo-persistence.cjs')
+const { withDb2Text } = require('./db-text.cjs')
 
 function registerOdoo({ app,ipcMain,safeStorage,dialog,shell,buildConnStr }) {
   const tickets=new Map()
@@ -23,7 +24,7 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,shell,buildConnStr }) {
   async function db(auth,fn) {
     if (!auth?.usuario || !auth?.clave) throw new Error('Inicie sesión en incidencias.')
     const c=await odbc.connect({connectionString:buildConnStr(auth.usuario,auth.clave),loginTimeout:10})
-    try {return await fn(c)} finally {await c.close()}
+    try {return await fn(withDb2Text(c))} finally {await c.close()}
   }
   async function authorize(auth) { await db(auth,c=>c.query('SELECT 1 FROM SYSIBM.SYSDUMMY1')) }
   async function enrichHistoricalCustomer(auth,snapshot) {

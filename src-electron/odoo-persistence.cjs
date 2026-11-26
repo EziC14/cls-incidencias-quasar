@@ -1,5 +1,6 @@
 const { validateEvidence, validateRegistration, fillDocuments } = require('./odoo-domain.cjs')
 const { SQL_TXN_READ_COMMITTED } = require('odbc')
+const { toDb2Text } = require('./db-text.cjs')
 
 async function insertEvidence(c,id,file,user) {
   // IBM i Access can interpret arbitrary binary parameters as character data
@@ -118,7 +119,7 @@ async function readEvidence(c,id,evidenceId) {
 }
 
 async function closeIncident(c,input,user) {
-  const id=Number(input.id), type=String(input.tipo || '').trim(), reason=String(input.motivo || '').trim()
+  const id=Number(input.id), type=String(input.tipo || '').trim(), reason=toDb2Text(String(input.motivo || '')).trim()
   if (!Number.isSafeInteger(id) || id<=0) throw new Error('Incidencia inválida.')
   if (!type) throw new Error('Seleccione el tipo de incidencia real.')
   if (!reason || reason.length>200) throw new Error('Ingrese un motivo de cierre de hasta 200 caracteres.')

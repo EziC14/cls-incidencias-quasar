@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen, ipcMain, Menu, safeStorage, dialog, shell } 
 const path = require('path')
 const odbc = require('odbc')
 const { registerOdoo } = require('./odoo-ipc.cjs')
+const { toDb2Text } = require('./db-text.cjs')
 
 let mainWindow
 const DB2_SYSTEM = '192.168.1.5'
@@ -46,7 +47,7 @@ ipcMain.handle('db:login', (event, { usuario, clave }) => trackDb(async () => {
 
 ipcMain.handle('db:query', (event, { sql, params, usuario, clave }) => trackDb(async () => {
   const conn = await getConnection(usuario, clave)
-  return await conn.query(sql, params || [])
+  return await conn.query(sql, (params || []).map(toDb2Text))
 }))
 
 const cleanupTimer = setInterval(() => {

@@ -1,4 +1,5 @@
 const crypto = require('crypto')
+const { toDb2Text } = require('./db-text.cjs')
 
 function pickingName({ warehouse, number }) {
   if (!/^\d{1,2}$/.test(String(warehouse)) || !/^\d{1,5}$/.test(String(number))) {
@@ -8,7 +9,7 @@ function pickingName({ warehouse, number }) {
 }
 
 function text(value, max, label) {
-  const s = String(value ?? '').trim()
+  const s = toDb2Text(String(value ?? '')).trim()
   if (s.length > max) throw new Error(`${label}: máximo ${max} caracteres.`)
   return s
 }

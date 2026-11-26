@@ -55,3 +55,23 @@ function db({failDetail=false,duplicate=false}={}) {
 test('guarda cabecera y detalle actuales y snapshot en una transacción',async()=>{const c=db();const result=await saveIncident(c,input(),snapshot,'TEST');assert.equal(result.id,43);assert.equal(c.log[0],'begin');assert.equal(c.log.at(-1),'commit');assert.equal(c.log.filter(s=>s.includes('INSERT INTO')).length,3)})
 test('error en detalle revierte cabecera; nunca confirma parcialmente',async()=>{const c=db({failDetail:true});await assert.rejects(()=>saveIncident(c,input(),snapshot,'TEST'),/detalle falló/);assert(c.log.includes('rollback'));assert(!c.log.includes('commit'))})
 test('reintento con misma clave devuelve el mismo correlativo',async()=>{const c=db({duplicate:true});const result=await saveIncident(c,input(),snapshot,'TEST');assert.equal(result.id,42);assert.equal(result.repeated,true);assert(!c.log.includes('begin'))})
+
+const {toDb2Text,withDb2Text}=require('../src-electron/db-text.cjs')
+test('convierte texto pegado de Word/Outlook a caracteres que DB2 (CCSID 284) acepta',()=>{
+  assert.equal(toDb2Text('Moche, Trujillo – Perú'),'Moche, Trujillo - Perú')
+  assert.equal(toDb2Text('“colores varios” ‘ok’…'),'"colores varios" \'ok\'...')
+  assert.equal(toDb2Text('A B​C 😀 Ñandú'),'A BC  Ñandú')
+  assert.equal(toDb2Text('Línea 1\nLínea 2'),'Línea 1\nLínea 2')
+  assert.equal(toDb2Text(12.5),12.5)
+})
+test('el registro Odoo guarda la dirección con guion largo normalizada',()=>{
+  const v=input();v.contact={address:'Carretera Industrial – Moche',name:'Paula “Quiliche”'}
+  const r=validateRegistration(v,snapshot)
+  assert.equal(r.contact.address,'Carretera Industrial - Moche');assert.equal(r.contact.name,'Paula "Quiliche"')
+})
+test('la conexión envuelta limpia los parámetros de texto de cada consulta',async()=>{
+  let seen;const conn={query:async(sql,params)=>{seen=params;return []},close:async()=>'cerrada'}
+  const safe=withDb2Text(conn)
+  await safe.query('INSERT',[1,'Trujillo – Perú',null])
+  assert.deepEqual(seen,[1,'Trujillo - Perú',null]);assert.equal(await safe.close(),'cerrada')
+})
