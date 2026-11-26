@@ -1,230 +1,116 @@
 <template>
-  <div class="q-pa-lg" style="max-width: 1400px; margin: 0 auto; position: relative; min-height: calc(100vh - 120px)">
+  <div class="q-pa-lg atc-page">
     <q-inner-loading :showing="loading" color="primary" size="48px" label="Cargando..." label-class="text-primary q-mt-sm" />
     <template v-if="!loading">
-      <div class="row items-center q-mb-sm">
-        <div>
-          <div class="text-h6 text-weight-bold">Registrar Incidencia Logística</div>
-          <div class="text-caption text-grey-7">Nuevo registro de incidencia logística</div>
+      <div class="register-heading q-mb-sm">
+        <div class="text-h6 text-weight-bold">Registro LGST Speed</div>
+        <div class="text-caption text-grey-7">Incidencias logísticas a partir de un vale de Speed</div>
+      </div>
+
+      <div class="lookup-bar">
+        <div class="lookup-heading"><q-icon name="mdi-magnify" /><div><strong>Buscar vale</strong><span>Ingrese el almacén, vale, ejercicio y periodo</span></div></div>
+        <div class="lookup-fields four">
+          <q-input v-model="almacen" label="Almacén" outlined dense stack-label :disable="buscando" @keydown.enter.prevent="buscarVale" />
+          <q-input v-model="vale" label="Vale" outlined dense stack-label :disable="buscando" @keydown.enter.prevent="buscarVale" />
+          <q-input v-model="ejercicio" label="Ejercicio" outlined dense stack-label :disable="buscando" @keydown.enter.prevent="buscarVale" />
+          <q-input v-model="periodo" label="Periodo" outlined dense stack-label :disable="buscando" @keydown.enter.prevent="buscarVale" />
+          <q-btn label="Buscar" aria-label="Buscar vale" icon="mdi-magnify" class="primary-action" unelevated no-caps :loading="buscando" @click="buscarVale" />
         </div>
       </div>
 
-      <q-splitter v-model="splitterModel" style="height: calc(100vh - 180px)">
-        <template v-slot:before>
-          <div class="q-pa-sm">
-            <q-card flat bordered class="q-mb-sm">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-magnify" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Búsqueda de Vale</span>
-                </div>
-              </q-card-section>
-              <q-card-section class="q-pt-sm q-pb-md">
-                <div class="row q-col-gutter-sm items-end">
-                  <q-input v-model="almacen" label="Almacén" outlined dense class="col-3" hide-bottom />
-                  <q-input v-model="vale" label="Vale" outlined dense class="col-3" hide-bottom />
-                  <q-input v-model="ejercicio" label="Ejercicio" outlined dense class="col-2" hide-bottom />
-                  <q-input v-model="periodo" label="Periodo" outlined dense class="col-2" hide-bottom />
-                  <div class="col-2">
-                    <div class="text-caption text-grey-7">&nbsp;</div>
-                    <q-btn color="primary" icon="mdi-magnify" @click="buscarVale" :loading="buscando" unelevated class="full-width" style="height: 40px" />
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
+      <div class="registration-layout">
+        <div class="form-column">
+          <q-card v-if="valeData" flat bordered class="pick-summary-card">
+            <q-card-section class="section-title"><q-icon name="mdi-receipt" /><span>Datos del Vale</span><q-space /><strong class="pick-name">{{ almacen }}/{{ vale }}</strong></q-card-section>
+            <q-card-section class="pick-fields">
+              <div><span>Guía</span><strong>{{ valeData.MHREF3 || '—' }}</strong></div>
+              <div><span>Fec. Movimiento</span><strong>{{ fmtFecha(valeData.MHFECH) }}</strong></div>
+              <div class="wide-field"><span>Almacén/Vale Transf.</span><strong>{{ valeData.MHHRE1 || '—' }}</strong></div>
+              <div><span>Usuario</span><strong>{{ valeData.MHUSER || '—' }}</strong></div>
+              <div><span>Ejercicio</span><strong>{{ ejercicio || '—' }}</strong></div>
+              <div><span>Periodo</span><strong>{{ periodo || '—' }}</strong></div>
+            </q-card-section>
+          </q-card>
 
-            <q-card flat bordered class="q-mb-sm" v-if="valeData">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-receipt" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Datos del Vale</span>
-                </div>
-              </q-card-section>
-              <q-card-section class="q-pt-sm q-pb-md">
-                <div class="row q-col-gutter-sm">
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Guía</div>
-                    <div class="text-body2 text-weight-medium">{{ valeData.MHREF3 || '—' }}</div>
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Fec. Movimiento</div>
-                    <div class="text-body2 text-weight-medium">{{ fmtFecha(valeData.MHFECH) }}</div>
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Almacén/Vale Transf.</div>
-                    <div class="text-body2 text-weight-medium">{{ valeData.MHHRE1 || '—' }}</div>
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Usuario</div>
-                    <div class="text-body2 text-weight-medium">{{ valeData.MHUSER || '—' }}</div>
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
+          <q-card flat bordered class="incident-form-card">
+            <q-card-section class="section-title"><q-icon name="mdi-format-list-bulleted" /> Cliente y Datos de Incidencia</q-card-section>
+            <q-card-section class="row q-col-gutter-sm">
+              <q-input v-model="codCli" label="Cód. Cliente" outlined dense readonly class="col-4" hide-bottom-space>
+                <template #append><q-btn flat dense round size="sm" icon="mdi-magnify" aria-label="Buscar cliente" @click="openClienteDialog" /></template>
+              </q-input>
+              <q-input v-model="nomCli" label="Cliente" outlined dense readonly class="col-8" hide-bottom-space />
+              <q-select v-model="tipoIncidencia" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" label="Tipo de incidencia" outlined dense class="col-12 col-sm-4" hide-bottom-space />
+              <q-input v-model="fechaInc" label="Fecha de incidencia" type="date" stack-label outlined dense class="col-6 col-sm-4" hide-bottom-space />
+              <q-select v-model="usuarioResponsable" :options="store.usuarios" label="Responsable" outlined dense clearable class="col-6 col-sm-4" hide-bottom-space />
+            </q-card-section>
+          </q-card>
 
-            <q-card flat bordered class="q-mb-sm">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-account" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Cliente y Datos</span>
-                </div>
-              </q-card-section>
-              <q-card-section class="q-pt-sm q-pb-md">
-                <div class="row q-col-gutter-sm items-center">
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Cód. Cliente</div>
-                    <q-input v-model="codCli" outlined dense readonly hide-bottom>
-                      <template v-slot:append>
-                        <q-btn flat dense icon="mdi-magnify" @click="openClienteDialog" />
-                      </template>
-                    </q-input>
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Cliente</div>
-                    <q-input v-model="nomCli" outlined dense readonly hide-bottom />
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Fecha Incidencia</div>
-                    <q-input v-model="fechaInc" outlined dense type="date" hide-bottom />
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Tipo Incidencia</div>
-                    <q-select v-model="tipoIncidencia" :options="store.tipos" option-value="IDTIPO" option-label="DESCTIPO" outlined dense hide-bottom />
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Responsable</div>
-                    <q-select v-model="usuarioResponsable" :options="store.usuarios" outlined dense hide-bottom clearable />
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
+          <q-card flat bordered class="contact-form-card">
+            <q-card-section class="section-title"><q-icon name="mdi-account" /> Datos de Contacto</q-card-section>
+            <q-card-section class="row q-col-gutter-sm">
+              <q-input v-model="nomContacto" label="Contacto" outlined dense class="col-12 col-sm-4" autocomplete="off" hide-bottom-space />
+              <q-input v-model="tlfContacto" label="Teléfono" outlined dense class="col-6 col-sm-4" autocomplete="off" hide-bottom-space />
+              <q-input v-model="emailContacto" label="Correo" outlined dense class="col-6 col-sm-4" autocomplete="off" hide-bottom-space />
+              <q-input v-model="dirContacto" label="Dirección" outlined dense class="col-12" autocomplete="off" hide-bottom-space />
+            </q-card-section>
+          </q-card>
 
-            <q-card flat bordered class="q-mb-sm">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-phone" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Contacto</span>
-                </div>
-              </q-card-section>
-              <q-card-section class="q-pt-sm q-pb-md">
-                <div class="row q-col-gutter-sm">
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Nombre Contacto</div>
-                    <q-input v-model="nomContacto" outlined dense hide-bottom />
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Teléfono</div>
-                    <q-input v-model="tlfContacto" outlined dense hide-bottom />
-                  </div>
-                  <div class="col-12 col-sm-6 col-md-4">
-                    <div class="text-caption text-grey-7 q-mb-xs">Email</div>
-                    <q-input v-model="emailContacto" outlined dense hide-bottom />
-                  </div>
-                  <div class="col-12">
-                    <div class="text-caption text-grey-7 q-mb-xs">Dirección</div>
-                    <q-input v-model="dirContacto" outlined dense hide-bottom />
-                  </div>
-                </div>
-              </q-card-section>
-            </q-card>
+          <q-card flat bordered class="reason-card">
+            <q-card-section class="section-title"><q-icon name="mdi-text" /> Motivo de Incidencia</q-card-section>
+            <q-card-section class="reason-content"><q-input v-model="motivo" label="Describa el motivo" type="textarea" rows="2" outlined dense hide-bottom-space /></q-card-section>
+          </q-card>
+        </div>
 
-            <q-card flat bordered>
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-comment-text" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Motivo</span>
-                </div>
-              </q-card-section>
-              <q-card-section class="q-pt-sm q-pb-md">
-                <q-input v-model="motivo" outlined dense type="textarea" rows="3" hide-bottom />
-              </q-card-section>
-            </q-card>
-          </div>
-        </template>
-
-        <template v-slot:after>
-          <div class="q-pa-sm" style="height: 100%; display: flex; flex-direction: column">
-            <q-card flat bordered class="q-mb-sm" style="flex: 1; display: flex; flex-direction: column">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-package" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Items del Vale ({{ itemsVale.length }})</span>
-                  <q-space />
-                  <q-btn label="Agregar" color="white" outline dense @click="agregarProductos" :disable="selectedItems.length === 0" icon="mdi-arrow-right" />
-                </div>
-              </q-card-section>
-              <q-scroll-area style="flex: 1">
-                <q-list dense padding>
-                  <q-item v-for="(item, i) in itemsVale" :key="i" clickable v-ripple :class="selectedItems.find(s => s.MDCOAR === item.MDCOAR) ? 'bg-primary text-white' : i % 2 === 0 ? 'bg-grey-1' : ''" @click="toggleItem(item)">
-                    <q-item-section side>
-                      <q-checkbox :model-value="!!selectedItems.find(s => s.MDCOAR === item.MDCOAR)" dense @click.stop @update:model-value="toggleItem(item)" />
-                    </q-item-section>
-                    <q-item-section>
-                      <q-item-label class="text-weight-medium">{{ item.MDCOAR }}</q-item-label>
-                      <q-item-label caption :class="selectedItems.find(s => s.MDCOAR === item.MDCOAR) ? 'text-white' : ''">{{ item.ARTDES }}</q-item-label>
-                    </q-item-section>
-                    <q-item-section side>
-                      <div class="text-right">
-                        <div class="text-weight-bold">{{ item.MDCANR }}</div>
-                      </div>
-                    </q-item-section>
-                  </q-item>
-                  <div v-if="itemsVale.length === 0" class="text-center text-grey-5 q-py-xl">
-                    <q-icon name="mdi-package-variant-closed" size="48px" />
-                    <div class="q-mt-sm">Busque un vale para ver sus items</div>
-                  </div>
-                </q-list>
-              </q-scroll-area>
-            </q-card>
-
-            <q-card flat bordered style="flex: 1; display: flex; flex-direction: column">
-              <q-card-section class="bg-primary text-white q-py-sm">
-                <div class="row items-center">
-                  <q-icon name="mdi-cart" size="sm" class="q-mr-sm" />
-                  <span class="text-weight-bold">Productos Seleccionados ({{ productosSeleccionados.length }})</span>
-                </div>
-              </q-card-section>
-              <q-scroll-area style="flex: 1">
-                <q-list dense padding>
-                  <q-item v-for="(p, i) in productosSeleccionados" :key="i" class="q-my-xs" :class="i % 2 === 0 ? 'bg-grey-1' : ''">
-                    <q-item-section side>
-                      <q-btn flat dense round icon="mdi-close" size="xs" color="negative" @click="eliminarProducto(p)" />
-                    </q-item-section>
-                    <q-item-section side>
-                      <q-badge rounded color="primary" class="q-px-sm">{{ i + 1 }}</q-badge>
-                    </q-item-section>
-                    <q-item-section>
-                      <q-item-label class="text-weight-medium">{{ p.codprod }}</q-item-label>
-                      <q-item-label caption>Medida: {{ p.artmed }}</q-item-label>
-                    </q-item-section>
-                    <q-item-section side>
-                      <div class="text-right">
-                        <div class="text-weight-bold text-primary">{{ p.precprod }}</div>
-                        <q-input dense v-model="p.cantdev" type="number" min="0" :max="p.maxCant" @update:model-value="calcularMontoTotal" style="width: 70px" class="q-mt-xs" outlined hide-bottom />
-                      </div>
-                    </q-item-section>
-                  </q-item>
-                  <div v-if="productosSeleccionados.length === 0" class="text-center text-grey-5 q-py-xl">
-                    <q-icon name="mdi-cart-off" size="48px" />
-                    <div class="q-mt-sm">Seleccione productos del vale</div>
-                  </div>
-                </q-list>
-              </q-scroll-area>
-              <q-card-section class="bg-grey-2 q-py-sm">
-                <div class="row items-center justify-between">
-                  <span class="text-caption text-weight-medium">Monto a Devolver</span>
-                  <span class="text-weight-bold text-primary text-h6">S/ {{ montoDev.toFixed(2) }}</span>
-                </div>
-              </q-card-section>
-            </q-card>
-
-            <div class="row q-mt-sm justify-end q-gutter-sm">
-              <q-btn label="Nuevo" color="secondary" outline icon="mdi-refresh" @click="nuevo" />
-              <q-btn label="Registrar" color="positive" icon="mdi-check" unelevated @click="registrarIncidencia" :loading="registrando" />
+        <div class="product-column">
+          <q-card flat bordered class="product-card available-card">
+            <q-card-section class="section-title products-toolbar">
+              <div><q-icon name="mdi-package-variant" /><span>Items del Vale</span><q-badge class="count-badge q-ml-xs">{{ itemsVale.length }}</q-badge></div>
+              <div class="product-actions-compact">
+                <q-btn label="Agregar" icon="mdi-plus" unelevated dense no-caps class="primary-action add-products-btn" :disable="selectedItems.length === 0" @click="agregarProductos" />
+              </div>
+            </q-card-section>
+            <div class="product-scroll">
+              <div v-if="!itemsVale.length" class="product-empty">Busque un vale para cargar sus productos.</div>
+              <q-list separator>
+                <q-item v-for="(item, i) in itemsVale" :key="i" clickable class="available-product" :class="{ 'is-selected': !!selectedItems.find(s => s.MDCOAR === item.MDCOAR) }" @click="toggleItem(item)">
+                  <q-item-section side><q-checkbox :model-value="!!selectedItems.find(s => s.MDCOAR === item.MDCOAR)" :aria-label="`Seleccionar ${item.MDCOAR}`" @click.stop @update:model-value="toggleItem(item)" /></q-item-section>
+                  <q-item-section>
+                    <q-item-label class="product-code">{{ item.MDCOAR }}</q-item-label>
+                    <q-item-label class="product-name">{{ item.ARTDES }}</q-item-label>
+                  </q-item-section>
+                  <q-item-section side class="product-values"><strong>{{ item.MDCANR }}</strong></q-item-section>
+                </q-item>
+              </q-list>
             </div>
+          </q-card>
+
+          <q-card flat bordered class="product-card selected-card">
+            <q-card-section class="section-title"><q-icon name="mdi-clipboard-check-outline" /> Productos Seleccionados ({{ productosSeleccionados.length }})</q-card-section>
+            <div class="product-scroll selected-scroll">
+              <div v-if="!productosSeleccionados.length" class="product-empty">Agregue los artículos que presentan la incidencia.</div>
+              <div v-for="(p, i) in productosSeleccionados" :key="i" class="selected-product">
+                <div class="selected-index">{{ i + 1 }}</div>
+                <div class="selected-info">
+                  <div class="product-code">{{ p.codprod }}</div>
+                  <div class="product-caption">Medida: {{ p.artmed || '—' }} · S/ {{ p.precprod }}</div>
+                </div>
+                <div class="selected-quantity">
+                  <span>Cantidad afectada</span>
+                  <q-input v-model="p.cantdev" type="number" min="0" :max="p.maxCant" outlined dense hide-bottom-space input-class="text-center text-weight-bold" @update:model-value="calcularMontoTotal" />
+                  <small v-if="p.maxCant">Máx. {{ p.maxCant }}</small>
+                </div>
+                <q-btn flat round dense icon="mdi-trash-can-outline" class="remove-product" :aria-label="`Quitar ${p.codprod}`" @click="eliminarProducto(p)" />
+              </div>
+            </div>
+            <q-card-section class="product-total"><div><strong>Monto a devolver</strong><span>{{ productosSeleccionados.length }} producto{{ productosSeleccionados.length === 1 ? '' : 's' }}</span></div><div>S/ {{ montoDev.toFixed(2) }}</div></q-card-section>
+          </q-card>
+
+          <div class="registration-actions">
+            <q-btn label="Nuevo registro" icon="mdi-refresh" outline no-caps class="new-record-btn" :disable="registrando" @click="nuevo" />
+            <q-btn label="Registrar incidencia" icon="mdi-check" unelevated no-caps class="primary-action submit-incident-btn" :loading="registrando" @click="registrarIncidencia" />
           </div>
-        </template>
-      </q-splitter>
+        </div>
+      </div>
 
       <ClienteDialog v-model="clienteDialog" @select="onClienteSelected" />
     </template>
@@ -419,3 +305,5 @@ function nuevo() {
   productosSeleccionados.value = []
 }
 </script>
+
+<style scoped src="../../css/atc-register.css"></style>
