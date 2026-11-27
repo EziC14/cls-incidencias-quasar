@@ -5,6 +5,10 @@ const { randomUUID } = require('crypto')
 const source = require('./odoo-source.cjs')
 const persistence = require('./odoo-persistence.cjs')
 const { withDb2Text } = require('./db-text.cjs')
+// La contraseña por defecto de Odoo NO va en el repositorio: se lee de
+// src-electron/odoo-defaults.local.cjs (ignorado por git), que se incluye en el exe al compilar.
+let localDefaults = {}
+try { localDefaults = require('./odoo-defaults.local.cjs') } catch { /* sin archivo local */ }
 
 function registerOdoo({ app,ipcMain,safeStorage,dialog,shell,buildConnStr }) {
   const tickets=new Map()
@@ -15,7 +19,7 @@ function registerOdoo({ app,ipcMain,safeStorage,dialog,shell,buildConnStr }) {
   async function config() {
     let data={host:'192.168.1.118',port:5432,database:'lasirena000',user:'consulta'}
     try { data={...data,...JSON.parse(await fs.readFile(settingsFile(),'utf8'))} } catch(e) { if(e.code!=='ENOENT') throw new Error('No se pudo leer la configuración Odoo.') }
-    const password=process.env.ODOO_DB_PASSWORD || (data.secret ? safeStorage.decryptString(Buffer.from(data.secret,'base64')) : '')
+    const password=process.env.ODOO_DB_PASSWORD || (data.secret ? safeStorage.decryptString(Buffer.from(data.secret,'base64')) : (localDefaults.password || ''))
     if(process.env.ODOO_DB_PASSWORD && !data.secret && safeStorage.isEncryptionAvailable()) {
       await fs.writeFile(settingsFile(),JSON.stringify({...data,secret:safeStorage.encryptString(password).toString('base64')}),'utf8')
     }
